@@ -1,0 +1,78 @@
+version: 1
+parent_tree: "references/decision-tree.yaml"
+ref: "references/deployer-and-bundles.md"
+
+tree:
+  inspect:
+    offline_bundle_zip:
+      gate_single_archive:
+        condition: "inspect a local Dataiku project bundle .zip without connecting to DSS"
+        tier: T0
+        commands: ["dku-tool bundle-inspect --bundle-zip {bundle_zip}"]
+        completion: "Dynamic ZipFile.namelist() scan summarized manifest, project_config/ assets, variables, datasets, recipes, scenarios, and static data dirs."
+      gate_compare_archives:
+        condition: "diff two local Dataiku bundle .zip files"
+        tier: T0
+        commands: ["dku-tool bundle-diff --old-zip {old_zip} --new-zip {new_zip}"]
+        completion: "Added, removed, and modified configs/recipes/variables/libraries between archives reported."
+
+    live_project_bundles:
+      gate_list_project_bundles:
+        condition: "list exported (DESIGN) or imported (AUTOMATION) bundles on a project"
+        tier: T0
+        commands: ["dku-tool bundle-list --project {project} [--source exported|imported|all]"]
+        completion: "Bundle IDs, manifests, and active state listed."
+
+    deployer_status:
+      gate_deployer_overview:
+        condition: "check DSSProjectDeployer or DSSAPIDeployer deployments, published bundles/versions, health, or infras"
+        tier: T0
+        commands: ["dku-tool deployer-status [--kind project|api|all] [--project {project}] [--deployment {id}] [--infra {infra_id}]"]
+        completion: "Health status, messages, active bundle/version, and infra mapping reported."
+
+  deploy:
+    _shared_gate:
+      ref: "references/mutation-playbook.md"
+    project_bundle_export:
+      gate_design_export:
+        condition: "export (and optionally download) a project bundle on DESIGN node"
+        require_node_type: "DESIGN"
+        tier: T2
+        commands:
+          - "dku-tool bundle-export --project {project} --bundle-id {bundle_id} [--out-zip {out_zip}] --dry-run [--plan-out {plan}]"
+          - "dku-tool bundle-export --project {project} --bundle-id {bundle_id} [--out-zip {out_zip}] --execute"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Bundle exported (streams closed cleanly if downloaded) and verified in bundle-list."
+
+    project_bundle_import:
+      gate_automation_import:
+        condition: "import a .zip archive (or bundle ID) onto an existing AUTOMATION project, with optional code-env preload"
+        require_node_type: "AUTOMATION"
+        tier: T2
+        commands:
+          - "dku-tool bundle-import --project {project} (--bundle-zip {bundle_zip} | --bundle-id {bundle_id}) [--preload] --dry-run [--plan-out {plan}]"
+          - "dku-tool bundle-import --project {project} (--bundle-zip {bundle_zip} | --bundle-id {bundle_id}) [--preload] --execute"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Bundle imported (and preloaded if requested); listed in imported bundles."
+
+    project_bundle_activate:
+      gate_automation_activate:
+        condition: "activate an imported bundle on AUTOMATION node (switches live production flow/scenarios)"
+        require_node_type: "AUTOMATION"
+        tier: T3
+        commands:
+          - "dku-tool bundle-activate --project {project} --bundle-id {bundle_id} --dry-run [--plan-out {plan}]"
+          - "dku-tool bundle-activate --project {project} --bundle-id {bundle_id} --execute --confirm {project}:{bundle_id}"
+          - "dku-tool apply-plan --plan {plan} --confirm {project}:{bundle_id}"
+        completion: "Activation report checked for errors/warnings; hooks.json force_ask passed."
+
+    deployer_rollout:
+      gate_deployment_update:
+        condition: "update a Project or API Deployer deployment to a target bundle/version and run start_update()"
+        require_node_type: "DEPLOYER"
+        tier: T3
+        commands:
+          - "dku-tool deployer-update --deployment {deployment_id} --bundle-id {bundle_id} [--kind project|api] --dry-run [--plan-out {plan}]"
+          - "dku-tool deployer-update --deployment {deployment_id} --bundle-id {bundle_id} [--kind project|api] --execute --confirm {deployment_id}"
+          - "dku-tool apply-plan --plan {plan} --confirm {deployment_id}"
+        completion: "Deployment settings saved, start_update() DSSFuture completed, and get_health() / get_health_messages() verified."

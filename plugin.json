@@ -1,0 +1,14 @@
+{
+  "name": "dataiku-ops",
+  "displayName": "Dataiku Ops & Rationale",
+  "version": "1.0.0",
+  "description": "Discover, diagnose, inspect, deploy, and safely modify heterogeneous Dataiku DSS projects, bundles, and platform configs via dku-tool (dataikuapi).",
+  "author": {
+    "name": "Data Platform Team"
+  },
+  "suggestedPrompts": [
+    "Find the project owning dataset orders_clean and explain why it uses manual DDL vs virtualization",
+    "Inspect this Dataiku bundle .zip and diff it against the previous release",
+    "Check downstream blast-radius and prepare a safe diff-plan before updating my SQL recipe"
+  ]
+}

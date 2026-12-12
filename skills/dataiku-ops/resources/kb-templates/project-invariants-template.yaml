@@ -1,0 +1,20 @@
+# Optional per-project invariants stored at $DKU_KB_ROOT/projects/<PROJECT_KEY>/invariants.yaml
+# Match ONLY structural/immutable live properties (zone_name, dataset_name, connection, flowOptions, params).
+# Never gate safety on mutable UI tags.
+project_key: "<PROJECT_KEY>"
+
+rules:
+  - id: protect_non_virtualized_zone
+    match:
+      zone_name: "<ZONE_NAME>"
+      flowOptions_virtualizable: false
+    forbid_operations:
+      - "set_virtualizable_true"
+    message: "Datasets in <ZONE_NAME> must remain materialized for downstream BI/Explore queries (see adr/0001-*.md)."
+
+  - id: forbid_recursive_forced_build_on_raw
+    match:
+      zone_name: "<RAW_ZONE_NAME>"
+    forbid_job_types:
+      - "RECURSIVE_FORCED_BUILD"
+    message: "Raw zone pulls from external source systems; allow only NON_RECURSIVE_FORCED_BUILD or scenario triggers."

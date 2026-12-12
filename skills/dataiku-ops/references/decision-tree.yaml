@@ -1,0 +1,236 @@
+version: 1
+
+# Subtrees loaded progressively only when matching P2 (Deployer/Bundles) or P3 (Admin):
+subtrees:
+  deployer_and_bundles:
+    trigger_domains: ["bundle", "deployer", "deployment", "zip", "archive", "infra"]
+    file: "references/trees/deployer.yaml"
+  platform_admin:
+    trigger_domains: ["users", "groups", "code-env", "plugin", "admin-connections", "global-variables", "logs", "licensing"]
+    file: "references/trees/admin.yaml"
+
+fallback_ladder:
+  level_1_safe_read:
+    description: "Uncovered read question -> inspect live JSON without guessing."
+    command: "dku-tool raw-get --project {project} --type {obj_type} --name {name}"
+    max_tier: T0
+  level_2_guarded_patch:
+    description: "Uncovered write need -> read api-gotchas.md and developer.dataiku.com docs matching the node's dss_version (latest / 14 / 13 / 12), compute SHA-256 snapshot, enforce node_type + global-invariants, and get diff-plan approval before saving."
+    refs: ["references/api-gotchas.md", "references/mutation-playbook.md"]
+    max_tier: T2
+  level_3_tree_promote:
+    description: "Recurring uncovered workflow -> add outcome leaf to decision-tree.yaml (or subtree) and semantic command to dku-tool."
+
+# 3-Level Semantic Decision Tree: Action Mode -> Target Domain -> Context Gate -> Outcome
+tree:
+  discover:
+    workspace_projects:
+      gate_unknown_project:
+        condition: "project_key is unknown or fuzzy"
+        tier: T0
+        commands: ["dku-tool discover --query '{query}' --dataset '{dataset}' --limit 25"]
+        completion: "Resolved matching project_key(s) from live DSS."
+      gate_known_project:
+        condition: "project_key is known"
+        tier: T0
+        commands: ["dku-tool project-digest --project {project}"]
+        kb_reads: ["$DKU_KB_ROOT/global-invariants.yaml", "optional:$DKU_KB_ROOT/projects/{project}/invariants.yaml"]
+        completion: "Zones, accessible connections, node_type, datasets/recipes summary, and DSSWiki index compiled."
+    auth_and_node:
+      gate_profile_check:
+        condition: "verify active node_type (DESIGN|AUTOMATION|DEPLOYER), dss_version vs dataikuapi_version compatibility, and personal API key identity/groups"
+        tier: T0
+        commands: ["dku-tool auth-check"]
+        completion: "Node type, dss_version, dataikuapi_version compatibility, authIdentifier, and groups confirmed."
+
+  explain:
+    sql_and_virtualization:
+      gate_four_layer_diagnosis:
+        condition: "why manual creation SQL vs virtualized, why dataset cannot feed SQL recipe, or why DSSVIEW_/materialization occurred"
+        tier: T0
+        commands:
+          - "dku-tool explain-sql-mode --project {project} --dataset {dataset}"
+          - "dku-tool lineage --project {project} --object {dataset} --depth 2"
+        kb_reads:
+          - "$DKU_KB_ROOT/CONTEXT.md"
+          - "$DKU_KB_ROOT/global-invariants.yaml"
+          - "optional:$DKU_KB_ROOT/projects/{project}/invariants.yaml"
+          - "optional:$DKU_KB_ROOT/projects/{project}/adr/*.md"
+        ref: "references/sql-and-virtualization.md"
+        conditional_refs:
+          - when: "intent diagnoses SQL/DDL AND (dataset type is Redshift OR schema has float/double)"
+            ref: "references/dialects/redshift.md"
+          - when: "intent diagnoses SQL/DDL AND tableCreationMode == 'manual' with a SQL recipe"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "All 4 layers (managed/tableCreationMode, mode=query, flowOptions.virtualizable, upstream sql_query/sql_script) synthesized with rationale."
+
+  inspect:
+    object_or_sql:
+      gate_object_detail:
+        condition: "inspect schema, recipe SQL/code, scenario steps, wiki article, or zone"
+        tier: T0
+        commands: ["dku-tool inspect-object --project {project} --type {obj_type} --name {name} [--with-discussions]"]
+        completion: "Live settings (.data for recipes, .get_raw() for datasets/projects) and DSS metadata retrieved."
+      gate_flow_lineage:
+        condition: "trace upstream sources, downstream dependents, column lineage, or usages"
+        tier: T0
+        commands: ["dku-tool lineage --project {project} --object {name} --depth 2 --usages"]
+        completion: "Upstream/downstream graph and usages enumerated."
+      gate_adhoc_select:
+        condition: "read-only SQL probe via DSSSQLQuery"
+        tier: T0
+        commands: ["dku-tool sql-check (--connection {conn} | --dataset {project}.{dataset}) (--query '{sql}' | --query-file {sql_file}) [--project {project}] --limit 20"]
+        completion: "Bounded rows fetched and DSSSQLQuery.verify() succeeded."
+
+  modify:
+    _shared_gate:
+      require_node_type: "DESIGN"
+      ref: "references/mutation-playbook.md"
+    metadata_or_docs:
+      gate_dataset_or_project_metadata:
+        condition: "update shortDesc, description, tags, or custom.kv on dataset or project"
+        tier: T1
+        commands:
+          - "dku-tool diff-plan --project {project} --op patch-metadata --target {name} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Metadata saved via single path without mixing stale settings.save()."
+      gate_recipe_docs:
+        condition: "update shortDesc or description on recipe (lives on settings, NOT recipe.get_metadata())"
+        tier: T1
+        commands:
+          - "dku-tool diff-plan --project {project} --op patch-recipe-docs --target {name} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Recipe shortDesc/description saved on recipe.get_settings()."
+      gate_wiki_article:
+        condition: "create or update DSSWiki article body"
+        tier: T1
+        commands:
+          - "dku-tool diff-plan --project {project} --op patch-wiki --target {article} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "DSSWiki article body saved and re-verified."
+    recipe_sql_or_code:
+      gate_sql_query:
+        condition: "recipe_settings.type == 'sql_query'"
+        tier: T2
+        commands:
+          - "dku-tool lineage --project {project} --object {name} --depth 2"
+          - "dku-tool diff-plan --project {project} --op set-sql-payload --target {name} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        conditional_refs:
+          - when: "intent modifies SQL recipe AND output dataset is Redshift or uses float/double"
+            ref: "references/dialects/redshift.md"
+          - when: "intent modifies SQL recipe AND output dataset uses tableCreationMode == 'manual'"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "Updated via .set_payload(); recipe.get_status() clean."
+      gate_sql_script_or_code:
+        condition: "recipe_settings.type in ['sql_script', 'python', 'pyspark', 'r', 'shell']"
+        tier: T2
+        commands:
+          - "dku-tool lineage --project {project} --object {name} --depth 2"
+          - "dku-tool diff-plan --project {project} --op set-recipe-code --target {name} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        conditional_refs:
+          - when: "intent modifies recipe code AND output dataset is Redshift or uses float/double"
+            ref: "references/dialects/redshift.md"
+          - when: "intent modifies SQL script AND output dataset uses tableCreationMode == 'manual'"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "Updated via CodeRecipeSettings.set_code(); recipe.get_status() clean."
+    schema_settings_and_variables:
+      gate_external_autodetect:
+        condition: "dataset.managed == False"
+        tier: T2
+        commands:
+          - "dku-tool diff-plan --project {project} --op autodetect-schema --target {dataset} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Non-empty external schema cleared if needed; autodetect_settings().save() persisted."
+      gate_patch_column_schema:
+        condition: "modify column maxLength (varchar), type, or comment in dataset schema"
+        tier: T2
+        commands:
+          - "dku-tool explain-sql-mode --project {project} --dataset {dataset}"
+          - "dku-tool lineage --project {project} --object {dataset} --depth 2"
+          - "dku-tool diff-plan --project {project} --op patch-schema --target {dataset} --set column={col} --set maxLength={len} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        ref: "references/sql-and-virtualization.md"
+        conditional_refs:
+          - when: "intent modifies column schema AND (dataset type is Redshift OR schema has float/double)"
+            ref: "references/dialects/redshift.md"
+          - when: "intent modifies column schema AND tableCreationMode == 'manual' with a SQL recipe"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "userModified=true saved via set_schema(); physical DB ALTER TABLE / manual DDL warnings and downstream propagate-schema impact reviewed."
+      gate_patch_raw_settings:
+        condition: "update raw dataset, recipe, or project settings (e.g., params manual creation SQL DDL)"
+        tier: T2
+        commands:
+          - "dku-tool inspect-object --project {project} --type {obj_type} --name {name}"
+          - "dku-tool diff-plan --project {project} --op patch-settings --target {name} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        conditional_refs:
+          - when: "intent modifies dataset params/DDL AND (dataset type is Redshift OR schema has float/double)"
+            ref: "references/dialects/redshift.md"
+          - when: "intent modifies dataset params/DDL AND tableCreationMode == 'manual' with a SQL recipe"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "Targeted settings keys updated in-place preserving undocumented attributes; post-save settings verified."
+      gate_propagate_schema:
+        condition: "flow schema propagation (check tableCreationMode != manual before any drop_and_recreate)"
+        tier: T2
+        commands:
+          - "dku-tool explain-sql-mode --project {project} --dataset {dataset}"
+          - "dku-tool diff-plan --project {project} --op propagate-schema --target {dataset} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        ref: "references/sql-and-virtualization.md"
+        conditional_refs:
+          - when: "intent propagates schema AND (target or downstream is Redshift OR uses float/double)"
+            ref: "references/dialects/redshift.md"
+          - when: "intent propagates schema AND target or downstream uses tableCreationMode == 'manual' with a SQL recipe"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "drop_and_recreate=False and autoRebuild=False enforced unless explicitly authorized."
+      gate_toggle_virtualizable:
+        condition: "toggle flowOptions.virtualizable on a dataset"
+        tier: T2
+        commands:
+          - "dku-tool explain-sql-mode --project {project} --dataset {dataset}"
+          - "dku-tool diff-plan --project {project} --op set-virtualizable --target {dataset} --set virtualizable={bool} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Downstream Explore/BI impact and project invariants checked before applying."
+      gate_project_variables:
+        condition: "update standard or local project variables (local also allowed on AUTOMATION)"
+        tier: T2
+        commands:
+          - "dku-tool diff-plan --project {project} --op update-variables --target {project} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        completion: "Updated via read-merge-PUT update_variables()."
+
+  execute:
+    job_or_scenario:
+      gate_safe_build:
+        condition: "run dataset build, recipe, or scenario (allowed on DESIGN or AUTOMATION)"
+        tier: T2 # Escalates to T3 in hook_gate.py if mode == RECURSIVE_FORCED_BUILD
+        commands:
+          - "dku-tool run-job --project {project} --target {name} --kind {kind} --mode {mode} --dry-run"
+          - "dku-tool run-job --project {project} --target {name} --kind {kind} --mode {mode} --execute"
+        completion: "Dry-run targets validated against invariants; final job/scenario status verified."
+
+  govern:
+    kb_audit:
+      gate_drift_scan:
+        condition: "audit undocumented manual DDL / non-virtualized datasets or stale ADRs"
+        tier: T0
+        commands: ["dku-tool audit-kb --project {project}"]
+        conditional_refs:
+          - when: "audit inspects project AND encounters Redshift datasets or float/double columns"
+            ref: "references/dialects/redshift.md"
+          - when: "audit inspects project AND encounters tableCreationMode == 'manual' with SQL recipes"
+            ref: "references/checks/manual-ddl-alignment.md"
+        completion: "Unexplained live anomalies and orphaned Git KB references listed."
+
+  delete:
+    dataset_or_recipe:
+      gate_destructive_cascade:
+        condition: "delete dataset/recipe, clear data, or drop_and_recreate=True"
+        tier: T3
+        commands:
+          - "dku-tool lineage --project {project} --object {name} --usages"
+          - "dku-tool diff-plan --project {project} --op {op} --target {name} --allow-destructive --out {plan}"
+          - "dku-tool apply-plan --plan {plan} --confirm-destructive {project}:{name}"
+        completion: "Cascade impacts from get_usages() approved; hooks.json force_ask passed."

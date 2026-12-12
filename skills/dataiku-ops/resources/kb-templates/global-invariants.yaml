@@ -1,0 +1,29 @@
+version: 1
+allowed_write_node_types: ["DESIGN"]
+
+# Convention-over-configuration invariants evaluated automatically across ALL
+# projects using live structural API properties (never mutable UI tags).
+global_rules:
+  - id: global_protect_manual_ddl
+    match:
+      dataset_managed: true
+      dataset_params_tableCreationMode: "manual"
+    forbid_operations:
+      - "schema_propagation_drop_and_recreate"
+      - "autodetect_schema"
+    message: "Dataset uses Manual Creation DDL (tableCreationMode='manual'). Keep drop_and_recreate=False and edit custom DDL explicitly."
+
+  - id: global_external_query_cannot_feed_sql_recipe
+    match:
+      dataset_managed: false
+      dataset_params_mode: "query"
+    forbid_operations:
+      - "wire_as_sql_recipe_input"
+    message: "External SQL Query datasets (managed=False, mode='query') cannot be used as SQL recipe inputs in Dataiku. Convert to mode='table' or materialize upstream."
+
+  - id: global_protect_managed_from_autodetect
+    match:
+      dataset_managed: true
+    forbid_operations:
+      - "autodetect_schema"
+    message: "autodetect_settings() supports external datasets only and fails on managed datasets."

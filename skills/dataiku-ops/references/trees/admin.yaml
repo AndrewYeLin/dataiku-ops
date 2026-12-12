@@ -1,0 +1,73 @@
+version: 1
+parent_tree: "references/decision-tree.yaml"
+ref: "references/admin-ops.md"
+
+# All P3 commands handle HTTP 403 gracefully for non-admin Personal API Keys.
+tree:
+  inspect:
+    users_and_groups:
+      gate_own_identity:
+        condition: "inspect caller's own DSS user profile/properties (non-admin safe)"
+        tier: T0
+        commands: ["dku-tool admin-users --own"]
+        completion: "Caller identity and user properties returned via get_own_user()."
+      gate_users_or_groups_directory:
+        condition: "list or inspect DSS users or groups (info endpoints non-admin; settings/activity admin-only)"
+        tier: T0
+        commands: ["dku-tool admin-users [--user {login}] [--group {name}] [--groups]"]
+        completion: "Directory info returned; any admin-only 403 fields flagged cleanly."
+
+    code_envs:
+      gate_code_env_inspect:
+        condition: "list code envs, inspect Python/R package specs (Design vs Automation split), or check usages"
+        tier: T0
+        commands: ["dku-tool admin-code-envs [--lang python|r] [--name {env}] [--usages]"]
+        completion: "Code env specs and usages returned (or 403 reported if lacking Admin/Create-code-envs rights)."
+
+    plugins:
+      gate_plugin_inspect:
+        condition: "list installed DSS plugins, inspect settings/parameter sets, or find project usages"
+        tier: T0
+        commands: ["dku-tool admin-plugins [--plugin {id}] [--usages]"]
+        completion: "Plugin metadata and usages returned (or 403 reported if lacking Admin/Develop-plugins rights)."
+
+    connections:
+      gate_connections_inspect:
+        condition: "inspect connection details and admin properties (falls back to list_connections_names('all') + get_info() for non-admins)"
+        tier: T0
+        commands: ["dku-tool admin-connections [--name {conn}]"]
+        completion: "Connection visibility/settings reported with explicit non-admin degradation notice if 403."
+
+    instance_globals_and_logs:
+      gate_global_settings_or_licensing:
+        condition: "read global variables, general settings, or licensing status (Admin-only)"
+        tier: T0
+        commands: ["dku-tool admin-globals [--section all|variables|general|licensing]"]
+        completion: "Requested global state returned or 403 admin-required notice emitted."
+      gate_instance_logs:
+        condition: "list or tail DSS instance logs (Admin-only, last 1,000 lines; use inspect-object/run-job for job logs)"
+        tier: T0
+        commands: ["dku-tool admin-logs [--name {log_name}] [--tail 100]"]
+        completion: "Instance log list or tail output returned (or 403 notice emitted)."
+
+  modify:
+    _shared_gate:
+      ref: "references/mutation-playbook.md"
+    code_envs:
+      gate_update_packages:
+        condition: "rebuild or update packages on a DSS Python/R code environment"
+        tier: T3
+        commands:
+          - "dku-tool admin-code-envs --lang {lang} --name {env} --update-packages --dry-run [--plan-out {plan}]"
+          - "dku-tool admin-code-envs --lang {lang} --name {env} --update-packages --execute --confirm {env}"
+          - "dku-tool apply-plan --plan {plan} --confirm {env}"
+        completion: "Usages inspected first; update_packages() completed and hooks.json force_ask passed."
+    plugins:
+      gate_update_from_git:
+        condition: "update an installed DSS plugin from a Git repository"
+        tier: T3
+        commands:
+          - "dku-tool admin-plugins --plugin {id} --update-from-git --git-url {url} --branch {ref} --dry-run [--plan-out {plan}]"
+          - "dku-tool admin-plugins --plugin {id} --update-from-git --git-url {url} --branch {ref} --execute --confirm {id}"
+          - "dku-tool apply-plan --plan {plan} --confirm {id}"
+        completion: "Plugin usages inspected first; update_from_git() finished and hooks.json force_ask passed."

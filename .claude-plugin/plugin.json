@@ -1,0 +1,8 @@
+{
+  "name": "dataiku-ops",
+  "version": "1.0.0",
+  "description": "Discover, inspect, diagnose, deploy, and safely modify heterogeneous Dataiku DSS projects, bundles (.zip and Deployer), and platform configs via dku-tool (dataikuapi).",
+  "author": {
+    "name": "Data Platform Team"
+  }
+}
