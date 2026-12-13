@@ -82,7 +82,7 @@ Verify active node role and identity before running changes:
 dku-tool auth-check --profile dev --format md
 ```
 
-> **Personal API Key Note**: Admin endpoints (`admin-users`, `admin-connections`, `admin-code-envs`, `admin-plugins`, `admin-globals`, `admin-logs`) and connection capability flags (`allowWrite`) degrade gracefully with a structured HTTP `403` permission notice when invoked with a non-admin personal key.
+> **Personal API Key & DSS Version Note**: Admin endpoints (`admin-*`) and connection capability flags (`allowWrite`) degrade cleanly with HTTP `403` when using non-admin Personal API Keys. The core skill targets **DSS 14 (`/latest/`)** with zero overhead; when targeting DSS `11`–`13`, `auth-check` and `project-digest` emit a conditional `version_delta` pointer (`references/versions/dss-{11,12,13}.md`), and `dku-tool` gates unsupported APIs (e.g., Data Quality Rules on `< 12.6`).
 
 ---
 

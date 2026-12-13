@@ -14,13 +14,22 @@ team_subtrees:
   index_file: "$DKU_KB_ROOT/trees/index.yaml"
   load_rule: "Scan the lightweight index only when $DKU_KB_ROOT/trees/index.yaml exists. Read a referenced subtree file ONLY when user intent matches trigger_domains OR dku-tool emits matching detected_signals / matched_team_trees."
 
+# Conditional version deltas relative to the DSS 14 (latest) baseline (zero load on DSS >= 14.0):
+version_deltas:
+  baseline: "DSS 14 (latest)"
+  load_rule: "Load references/versions/dss-<major>.md ONLY when auth-check or project-digest emits version_delta (dss_version < 14.0)."
+  refs:
+    13: "references/versions/dss-13.md"
+    12: "references/versions/dss-12.md"
+    11: "references/versions/dss-11.md"
+
 fallback_ladder:
   level_1_safe_read:
     description: "Uncovered read question -> inspect live JSON without guessing."
     command: "dku-tool raw-get --project {project} --type {obj_type} --name {name}"
     max_tier: T0
   level_2_guarded_patch:
-    description: "Uncovered write need -> read api-gotchas.md and developer.dataiku.com docs matching the node's dss_version (latest / 14 / 13 / 12), compute SHA-256 snapshot, enforce node_type + global-invariants, and get diff-plan approval before saving."
+    description: "Uncovered write need -> read api-gotchas.md (plus version_delta.ref if dss_version < 14.0) and developer.dataiku.com docs at version_delta.docs_base_url or /latest/, compute SHA-256 snapshot, enforce node_type + global-invariants, and get diff-plan approval before saving."
     refs: ["references/api-gotchas.md", "references/mutation-playbook.md"]
     max_tier: T2
   level_3_tree_promote:

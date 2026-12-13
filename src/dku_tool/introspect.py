@@ -133,6 +133,14 @@ def _fetch_discussions(obj: Any) -> tuple[list[dict[str, Any]], dict[str, Any] |
     return res or [], warn
 
 
+def _list_items_compat(fn: Any, as_type: str = "listitems") -> Any:
+    """Invoke DSS list_* helper with as_type when supported, falling back cleanly on legacy SDKs."""
+    try:
+        return fn(as_type=as_type)
+    except TypeError:
+        return fn()
+
+
 def discover(
     client: Any,
     *,
@@ -167,7 +175,7 @@ def discover(
         if ds_low:
             p_handle = client.get_project(pkey)
             ds_items, ds_warn = safe_call(
-                lambda ph=p_handle: ph.list_datasets(as_type="listitems"),
+                lambda ph=p_handle: _list_items_compat(ph.list_datasets),
                 f"project({pkey}).list_datasets",
                 default=[],
             )
@@ -232,17 +240,21 @@ def auth_check(client: Any, profile: ProfileConfig) -> dict[str, Any]:
     auth_source = (auth_info or {}).get("authSource", "UNKNOWN")
     is_personal_key = "PERSONAL" in str(auth_source).upper()
 
+    instance_payload: dict[str, Any] = {
+        "node_id": getattr(inst, "node_id", None),
+        "node_name": getattr(inst, "node_name", None),
+        "node_type": node_type,
+        "dss_version": ver["dss_version"],
+        "dataikuapi_version": ver["dataikuapi_version"],
+        "version_compatibility": ver["version_compatibility"],
+        "feature_hints": ver["feature_hints"],
+    }
+    if ver.get("version_delta"):
+        instance_payload["version_delta"] = ver["version_delta"]
+
     return {
         "profile": profile.to_public_dict(),
-        "instance": {
-            "node_id": getattr(inst, "node_id", None),
-            "node_name": getattr(inst, "node_name", None),
-            "node_type": node_type,
-            "dss_version": ver["dss_version"],
-            "dataikuapi_version": ver["dataikuapi_version"],
-            "version_compatibility": ver["version_compatibility"],
-            "feature_hints": ver["feature_hints"],
-        },
+        "instance": instance_payload,
         "auth": {
             "authSource": auth_source,
             "authIdentifier": (auth_info or {}).get("authIdentifier"),
@@ -386,7 +398,7 @@ def project_digest(
                 zone_filter_name = z.get("name")
                 break
 
-    ds_items, ds_warn = safe_call(lambda: project.list_datasets(as_type="listitems"), "project.list_datasets", default=[])
+    ds_items, ds_warn = safe_call(lambda: _list_items_compat(project.list_datasets), "project.list_datasets", default=[])
     datasets_summary: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = [w for w in (meta_warn, var_warn, settings_warn, ds_warn) if w]
     warnings.extend(conn_warnings)
@@ -425,7 +437,7 @@ def project_digest(
             }
         )
 
-    rc_items, rc_warn = safe_call(lambda: project.list_recipes(as_type="listitems"), "project.list_recipes", default=[])
+    rc_items, rc_warn = safe_call(lambda: _list_items_compat(project.list_recipes), "project.list_recipes", default=[])
     if rc_warn:
         warnings.append(rc_warn)
     recipes_summary: list[dict[str, Any]] = []
@@ -500,7 +512,7 @@ def project_digest(
     proj_signals = ["parameterized_variables"] if has_parameterized_ds else []
     matched_trees = match_team_trees(kb, signals=proj_signals)
 
-    return {
+    digest_out: dict[str, Any] = {
         "projectKey": project_key,
         "node_type": node_type,
         "dss_version": ver["dss_version"],
@@ -545,6 +557,9 @@ def project_digest(
         "matched_team_trees": matched_trees,
         "warnings": warnings,
     }
+    if ver.get("version_delta"):
+        digest_out["version_delta"] = ver["version_delta"]
+    return digest_out
 
 
 def inspect_object(
@@ -1449,8 +1464,8 @@ def audit_kb(
         warnings.append(gwarn)
     nodes = _graph_nodes(graph) if graph is not None else {}
 
-    ds_items = project.list_datasets(as_type="listitems") or []
-    rc_items = project.list_recipes(as_type="listitems") or []
+    ds_items = _list_items_compat(project.list_datasets) or []
+    rc_items = _list_items_compat(project.list_recipes) or []
 
     live_dataset_names: set[str] = set()
     live_recipe_names: set[str] = set()

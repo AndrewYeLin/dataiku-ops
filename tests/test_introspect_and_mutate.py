@@ -205,11 +205,14 @@ class TestIntrospect(unittest.TestCase):
             self.assertFalse(compat["compatible"])
             self.assertIn("dataiku-api-client==12.4.*", compat["recommendation"])
             self.assertTrue(any(w.get("status") == "version_mismatch" for w in auth["warnings"]))
+            self.assertEqual(auth["instance"]["version_delta"]["ref"], "references/versions/dss-12.md")
+            self.assertEqual(auth["instance"]["version_delta"]["dss_major"], 12)
 
             disc = discover(client_old, query="finance")
             self.assertEqual(disc["dss_version"], "12.4.0")
             digest = project_digest(client_old, project_key="FIN_CORE")
             self.assertEqual(digest["dss_version"], "12.4.0")
+            self.assertEqual(digest["version_delta"]["ref"], "references/versions/dss-12.md")
 
         # 2) DSS < 12.6 skips calling get_data_quality_rules() cleanly; >= 12.6 calls it
         ds_old_inspect = inspect_object(client_old, project_key="FIN_CORE", obj_type="dataset", name="CORE_LEDGER")
@@ -229,6 +232,32 @@ class TestIntrospect(unittest.TestCase):
             vinfo = get_version_info(client_13)
             self.assertEqual(vinfo["version_compatibility"]["status"], "compatible")
             self.assertTrue(vinfo["version_compatibility"]["compatible"])
+            self.assertEqual(vinfo["version_delta"]["ref"], "references/versions/dss-13.md")
+
+        # 4) DSS 14+ baseline emits ZERO version_delta noise (both auth-check and project-digest)
+        client_14 = _build_fixture_client(dss_version="14.1.0")
+        auth_14 = auth_check(client_14, ProfileConfig(profile_name="dev", url="https://dss.example.com", api_key="k1234"))
+        digest_14 = project_digest(client_14, project_key="FIN_CORE")
+        self.assertNotIn("version_delta", auth_14["instance"])
+        self.assertNotIn("version_delta", digest_14)
+
+        # 5) Legacy list_* fallback without as_type keyword works cleanly (e.g. DSS 11 client)
+        client_11 = _build_fixture_client(dss_version="11.4.2")
+        proj_11 = client_11.get_project("FIN_CORE")
+        orig_list_ds = proj_11.list_datasets
+        orig_list_rc = proj_11.list_recipes
+
+        def _legacy_ds():
+            return orig_list_ds()
+
+        def _legacy_rc():
+            return orig_list_rc()
+
+        proj_11.list_datasets = _legacy_ds
+        proj_11.list_recipes = _legacy_rc
+        digest_11 = project_digest(client_11, project_key="FIN_CORE")
+        self.assertEqual(digest_11["version_delta"]["ref"], "references/versions/dss-11.md")
+        self.assertGreaterEqual(len(digest_11["datasets"]), 1)
 
     def test_inspect_recipe_and_explain_sql_mode(self) -> None:
         client = _build_fixture_client()

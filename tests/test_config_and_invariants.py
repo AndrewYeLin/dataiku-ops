@@ -40,6 +40,9 @@ class TestYamlAndConfig(unittest.TestCase):
         self.assertEqual(tree["version"], 1)
         self.assertIn("subtrees", tree)
         self.assertIn("team_subtrees", tree)
+        self.assertIn("version_deltas", tree)
+        for v_ref in tree["version_deltas"]["refs"].values():
+            self.assertTrue((REPO_ROOT / "skills" / "dataiku-ops" / v_ref).is_file(), msg=f"Missing version delta: {v_ref}")
         self.assertIn("explain", tree["tree"])
         self.assertIn("deploy", d_tree["tree"])
         self.assertIn("inspect", a_tree["tree"])

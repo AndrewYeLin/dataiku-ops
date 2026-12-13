@@ -198,6 +198,37 @@ def _parse_major_minor(ver_str: str | None) -> tuple[int, int] | None:
     return int(m.group(1)), int(m.group(2))
 
 
+FEATURE_MIN_VERSIONS: dict[str, tuple[int, int]] = {
+    "dss_version_endpoint_supported": (10, 0),
+    "data_quality_rules_supported": (12, 6),
+}
+
+_VERSION_DELTA_DOCS: dict[int, tuple[str, str]] = {
+    13: ("references/versions/dss-13.md", "https://developer.dataiku.com/version/13/"),
+    12: ("references/versions/dss-12.md", "https://developer.dataiku.com/version/12/"),
+    11: (
+        "references/versions/dss-11.md",
+        "https://developer.dataiku.com/version/11/python-apis/reference/dataikuapi/index.html",
+    ),
+}
+
+
+def resolve_version_delta(dss_version: str | None) -> dict[str, Any] | None:
+    """Return conditional version-delta ref ONLY for DSS < 14.0 (zero overhead on DSS 14+)."""
+    server_mm = _parse_major_minor(dss_version)
+    if server_mm is None or server_mm >= (14, 0):
+        return None
+    major = server_mm[0]
+    lookup_major = major if major in _VERSION_DELTA_DOCS else 11
+    ref, docs_url = _VERSION_DELTA_DOCS[lookup_major]
+    return {
+        "dss_major": major,
+        "server_major_minor": f"{server_mm[0]}.{server_mm[1]}",
+        "ref": ref,
+        "docs_base_url": docs_url,
+    }
+
+
 def get_version_info(client: Any, *, instance_info: Any = None) -> dict[str, Any]:
     """Inspect DSS server version, installed dataikuapi SDK version, and major.minor compatibility."""
     inst = instance_info if instance_info is not None else client.get_instance_info()
@@ -274,13 +305,19 @@ def get_version_info(client: Any, *, instance_info: Any = None) -> dict[str, Any
         }
 
     feature_hints = {
-        "data_quality_rules_supported": (server_mm >= (12, 6)) if server_mm is not None else None,
-        "dss_version_endpoint_supported": (server_mm >= (10, 0)) if server_mm is not None else (dss_version is not None),
+        feat: (
+            (server_mm >= min_ver)
+            if server_mm is not None
+            else (dss_version is not None if feat == "dss_version_endpoint_supported" else None)
+        )
+        for feat, min_ver in FEATURE_MIN_VERSIONS.items()
     }
+    version_delta = resolve_version_delta(dss_version)
 
     return {
         "dss_version": dss_version,
         "dataikuapi_version": dataikuapi_version,
         "version_compatibility": compat,
         "feature_hints": feature_hints,
+        "version_delta": version_delta,
     }

@@ -14,51 +14,44 @@ metadata:
 
 # Dataiku Operations & Rationale Workflow
 
-Pair **live-digest** output from `dku-tool` (sole source of truth for topology,
-schemas, and settings) with **rationale** from Dataiku-native metadata and
-`$DKU_KB_ROOT` (vocabulary, structural invariants, and high-stakes ADRs).
+Pair `dku-tool` live state (`DSS 14 / latest` baseline) with DSS-native metadata and `$DKU_KB_ROOT` rationale. Keep context lean: load subtrees, team overlays, dialect/DDL checks, and legacy version deltas only when triggered.
 
-## Core Vocabulary (Leading Words)
+## Core Vocabulary
 
 - **Live-digest**: Current DSS state or offline `.zip` inspection via `dku-tool`.
-- **Rationale**: Human *why* from DSS-native metadata (`shortDesc`, `description`, `tags`, `DSSWiki`) + `$DKU_KB_ROOT`.
+- **Rationale**: Human *why* from DSS metadata (`shortDesc`, `description`, `tags`, `DSSWiki`) + `$DKU_KB_ROOT`.
 - **Blast-radius**: Downstream flow graph, `get_usages()`, and `compute_schema_updates()` impact.
 - **Diff-plan**: Snapshot-hashed dry-run patch (`--out <plan.json>`) or `--dry-run` preview before any write.
 
 ## Steps
 
-1. **Traverse the decision tree**
-   Read [decision-tree.yaml](references/decision-tree.yaml) and walk `Action Mode -> Target Domain -> Context Gate -> Outcome`.
-   Load subtrees only when matched: [deployer.yaml](references/trees/deployer.yaml) (P2) or [admin.yaml](references/trees/admin.yaml) (P3).
-   If `$DKU_KB_ROOT/trees/index.yaml` exists, scan its trigger index and load a team subtree ONLY when `trigger_domains` or `dku-tool` `detected_signals` / `matched_team_trees` match.
-   Load `conditional_refs` / `contextual_checks` ([redshift.md](references/dialects/redshift.md), [manual-ddl-alignment.md](references/checks/manual-ddl-alignment.md)) ONLY when both the action and live state trigger them.
-   If no leaf matches, follow the 3-tier fallback ladder (`raw-get` -> `guarded-patch` -> `tree-promote`).
+1. **Route via decision tree**
+   Read [decision-tree.yaml](references/decision-tree.yaml) (`Action Mode -> Target Domain -> Context Gate -> Outcome`).
+   Load selectively:
+   - P2 / P3 subtrees ([deployer.yaml](references/trees/deployer.yaml), [admin.yaml](references/trees/admin.yaml)) when matched.
+   - `$DKU_KB_ROOT/trees/index.yaml` team subtrees ONLY when `trigger_domains`, `detected_signals`, or `matched_team_trees` match.
+   - `conditional_refs` ([redshift.md](references/dialects/redshift.md), [manual-ddl-alignment.md](references/checks/manual-ddl-alignment.md)) ONLY when both action and live state match.
+   - Version delta ([dss-13.md](references/versions/dss-13.md), [dss-12.md](references/versions/dss-12.md), [dss-11.md](references/versions/dss-11.md)) ONLY when `auth-check` or `project-digest` emits `version_delta` (`dss_version < 14.0`).
+   If unmatched, follow the 3-tier fallback ladder (`raw-get` -> `guarded-patch` -> `tree-promote`).
 
-2. **Resolve profile, target, or offline bundle**
-   Select any user-defined environment alias with `--profile <name>` (from `profiles.yaml` or `DKU_<PROFILE>_URL`).
-   On live DSS targets, run `dku-tool auth-check` first to confirm `node_type`, `dss_version`, and `dataikuapi_version` compatibility before version-sensitive calls or Level-2 scripting.
-   For offline `.zip` bundles, run `dku-tool bundle-inspect --bundle-zip <path>` or `bundle-diff` directly.
-   When operating on a DSS project, resolve `<PROJECT_KEY>` via `dku-tool discover --query "<terms>"` if unknown, then run `dku-tool project-digest` and the leaf's read command (`inspect-object` or `explain-sql-mode`).
-   *Done when*: You hold active `node_type`, `dss_version` compatibility, identity, and target state.
+2. **Resolve target, node role, and version**
+   Select a user-defined alias via `--profile <name>` (from `profiles.yaml` or `DKU_<PROFILE>_URL`), or pass `--bundle-zip <path>` for offline `.zip` reads (`bundle-inspect`, `bundle-diff`).
+   On live DSS, run `dku-tool auth-check` first for `node_type`, `dss_version` vs `dataikuapi_version`, and optional `version_delta`.
+   Locate unknown `<PROJECT_KEY>` with `dku-tool discover --query "<terms>"`, then inspect with `project-digest` and the leaf read command (`inspect-object` or `explain-sql-mode`).
 
-3. **Load project invariants & rationale (only for project inspection/mutation)**
-   When inspecting, planning, or modifying a DSS project (skip for standalone `auth-check` or offline `.zip` reads), read `$DKU_KB_ROOT/CONTEXT.md` (or [CONTEXT.md template](resources/kb-templates/CONTEXT.md)) and `$DKU_KB_ROOT/global-invariants.yaml` (or [global-invariants.yaml](resources/kb-templates/global-invariants.yaml)).
-   If `$DKU_KB_ROOT/projects/<PROJECT_KEY>/` exists, read its `invariants.yaml` and matching `adr/*.md`; otherwise use live DSS `shortDesc`, `description`, `tags`, and `DSSWiki` as Tier-1 KB.
-   Load branch playbooks referenced by the matched tree leaf (`ref` / `refs`).
-   *Done when*: Every non-default configuration on inspected project objects is explained by rationale or flagged as drift.
+3. **Load invariants & rationale (project operations only)**
+   Skip for standalone `auth-check` or offline `.zip` reads. Otherwise read `$DKU_KB_ROOT/CONTEXT.md` (or [CONTEXT.md](resources/kb-templates/CONTEXT.md)) and `$DKU_KB_ROOT/global-invariants.yaml` (or [global-invariants.yaml](resources/kb-templates/global-invariants.yaml)).
+   If `$DKU_KB_ROOT/projects/<PROJECT_KEY>/` exists, load its `invariants.yaml` and matching `adr/*.md`; otherwise fall back to DSS `shortDesc`, `description`, `tags`, and `DSSWiki`. Load the leaf's `ref`/`refs`.
 
 4. **Branch: Answer (`T0`) OR Prepare Plan / Dry-Run (`T1`–`T3`)**
-   - **Read-only (`T0`)**: Answer citing live `[STATE]` alongside `[WHY]` rationale. Stop here.
-   - **Write / Deploy / Admin (`T1`–`T3`)**: Read [mutation-playbook.md](references/mutation-playbook.md). Run `dku-tool lineage` (for flow objects) and `dku-tool diff-plan` (or `--dry-run [--plan-out <plan.json>]`) to verify node eligibility, invariants, and blast-radius.
-   *Done when*: Complete diff-plan / dry-run impact is presented and explicit user approval is obtained.
+   - **Read-only (`T0`)**: Answer citing live `[STATE]` + `[WHY]` rationale and stop.
+   - **Write / Deploy / Admin (`T1`–`T3`)**: Read [mutation-playbook.md](references/mutation-playbook.md). Run `dku-tool lineage` (flow objects) and `diff-plan` (or `--dry-run [--plan-out <plan.json>]`) to verify node role, invariants, and blast-radius, then wait for explicit user approval.
 
-5. **Apply, verify, and capture decisions**
-   Run `dku-tool apply-plan --plan <plan.json>` or `--execute` (with `--confirm` / `--confirm-destructive` for `T3`).
-   If a flow change introduces a hard-to-reverse, non-obvious trade-off, propose a tight ADR in `$DKU_KB_ROOT/projects/<PROJECT_KEY>/adr/` and pointer tag `kb:adr-NNNN` in DSS.
-   *Done when*: Re-fetched object/deployment state matches the approved plan, post-write checks pass, and every modified target is accounted for.
+5. **Apply, verify, and capture ADRs**
+   Execute via `dku-tool apply-plan --plan <plan.json>` or `--execute` (with `--confirm` / `--confirm-destructive` for `T3`). Re-fetch target state to confirm. For hard-to-reverse flow trade-offs, propose an ADR in `$DKU_KB_ROOT/projects/<PROJECT_KEY>/adr/` plus tag `kb:adr-NNNN`.
 
 ## Hard Guardrails
 
-- Invoke `dku-tool` (or `python3 -m dku_tool`), never relative `scripts/` paths from workspace `cwd`; consult [api-gotchas.md](references/api-gotchas.md) only on Level-2 fallback.
-- On `AUTOMATION` or `DEPLOYER` nodes, restrict mutations to approved bundles, deployments, scenarios, or local variables; author flow/code changes only on `DESIGN`.
-- Treat P3 admin endpoints (`admin-*`) as best-effort under Personal API Keys; report HTTP 403 permission limits transparently rather than retrying.
+- Always run `dku-tool` (or `python3 -m dku_tool`), never relative `scripts/` paths from workspace `cwd`; consult [api-gotchas.md](references/api-gotchas.md) only on Level-2 fallback.
+- On `AUTOMATION` or `DEPLOYER` nodes, restrict writes to approved bundles, deployments, scenarios, or local variables; author flow/code edits only on `DESIGN`.
+- Under Personal API Keys, treat `admin-*` P3 commands as best-effort and report HTTP `403` limits clearly without retrying.
