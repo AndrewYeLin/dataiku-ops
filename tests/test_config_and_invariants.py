@@ -45,6 +45,14 @@ class TestYamlAndConfig(unittest.TestCase):
         self.assertIn("inspect", a_tree["tree"])
         self.assertIn("external_ci_variables", t_idx["subtrees"])
         self.assertIn("inspect_or_diagnose", t_ext["tree"])
+
+        skill_fm, _ = extract_frontmatter((REPO_ROOT / "skills" / "dataiku-ops" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(skill_fm["license"], "Apache-2.0")
+        self.assertEqual(skill_fm["metadata"]["author"], "Andrew Lin")
+
+        cff = parse_yaml((REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+        self.assertEqual(cff["license"], "Apache-2.0")
+        self.assertEqual(cff["authors"][0]["family-names"], "Lin")
         self.assertEqual(inv["allowed_write_node_types"], ["DESIGN"])
         self.assertEqual(len(inv["global_rules"]), 3)
         self.assertEqual(inv["global_rules"][0]["match"]["dataset_managed"], True)

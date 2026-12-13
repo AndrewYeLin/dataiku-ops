@@ -7,8 +7,17 @@ name = "dataiku-ops"
 version = "0.1.0"
 description = "Guardrailed Dataiku DSS CLI toolkit (P0 introspection, P1 hash-locked mutations, P2 Deployer & offline bundles, P3 Admin)."
 readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [
+  { name = "Andrew Lin" },
+]
 requires-python = ">=3.10"
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/AndrewYeLin/dataiku-ops"
+Repository = "https://github.com/AndrewYeLin/dataiku-ops"
+Issues = "https://github.com/AndrewYeLin/dataiku-ops/issues"
 
 [project.optional-dependencies]
 dss = ["dataiku-api-client>=12.0"]

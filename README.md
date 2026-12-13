@@ -191,3 +191,10 @@ dku-tool explain-sql-mode --project FIN_CORE --dataset CORE_LEDGER_LINES --profi
 dku-tool diff-plan --project FIN_CORE --op set-sql-payload --target prep_ledger --patch-file ./patch.json --out ./plan.json --profile dev
 dku-tool apply-plan --plan ./plan.json --profile dev
 ```
+
+---
+
+## 6. License & Attribution
+
+Licensed under the [Apache License 2.0](LICENSE) — Copyright 2026 Andrew Lin.
+Redistributions and derivative works must retain [LICENSE](LICENSE) and the attribution notice in [NOTICE](NOTICE) (source repository: [AndrewYeLin/dataiku-ops](https://github.com/AndrewYeLin/dataiku-ops)).

@@ -6,6 +6,10 @@ description: >-
   SQL dialects or virtualization, patching schemas (maxLength/types) or
   recipes/metadata, inspecting or deploying bundles (.zip and Deployer),
   or querying DSS admin state.
+license: Apache-2.0
+metadata:
+  author: Andrew Lin
+  repository: https://github.com/AndrewYeLin/dataiku-ops
 ---
 
 # Dataiku Operations & Rationale Workflow

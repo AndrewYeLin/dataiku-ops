@@ -3,8 +3,12 @@
   "displayName": "Dataiku Ops & Rationale",
   "version": "1.0.0",
   "description": "Discover, diagnose, inspect, deploy, and safely modify heterogeneous Dataiku DSS projects, bundles, and platform configs via dku-tool (dataikuapi).",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/AndrewYeLin/dataiku-ops",
+  "repository": "https://github.com/AndrewYeLin/dataiku-ops",
   "author": {
-    "name": "Data Platform Team"
+    "name": "Andrew Lin",
+    "url": "https://github.com/AndrewYeLin"
   },
   "suggestedPrompts": [
     "Find the project owning dataset orders_clean and explain why it uses manual DDL vs virtualization",

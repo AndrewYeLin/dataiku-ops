@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+title: "dataiku-ops"
+message: "If you use or build upon this skill, CLI, or KB framework, please cite it using these metadata."
+type: software
+authors:
+  - family-names: "Lin"
+    given-names: "Andrew"
+repository-code: "https://github.com/AndrewYeLin/dataiku-ops"
+url: "https://github.com/AndrewYeLin/dataiku-ops"
+license: "Apache-2.0"
+version: "0.1.0"
+date-released: "2026-12-13"
