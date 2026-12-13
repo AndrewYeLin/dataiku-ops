@@ -1,4 +1,4 @@
-"""Unit tests for stdlib-only Antigravity PreToolUse hook_gate.py."""
+"""Unit tests for stdlib-only Antigravity, Claude Code, and Codex PreToolUse hook_gate.py."""
 
 from __future__ import annotations
 
@@ -174,6 +174,45 @@ class TestHookGate(unittest.TestCase):
                 cwd=cwd,
             )
             self.assertEqual(res_inline["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_codex_pretooluse_dialect_never_emits_ask(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            (cwd / "t2.json").write_text(json.dumps({"tier": "T2", "op": "set-sql-payload", "target": "r1"}))
+            (cwd / "t3.json").write_text(json.dumps({"tier": "T3", "op": "delete-dataset", "target": "ds1"}))
+
+            # Auto-detects Codex via turn_id when CLAUDE_* env vars are absent
+            codex_t2 = {
+                "hook_event_name": "PreToolUse",
+                "turn_id": "turn_123",
+                "tool_name": "Bash",
+                "tool_input": {"command": "dku-tool apply-plan --plan t2.json"},
+                "cwd": str(cwd),
+            }
+            res_t2 = hook_gate.evaluate_payload(codex_t2)
+            self.assertEqual(res_t2["hookSpecificOutput"]["permissionDecision"], "allow")
+            self.assertIn("AGENTS.md", res_t2["hookSpecificOutput"]["permissionDecisionReason"])
+
+            # Tier 3 without --confirm -> deny (and _format_codex_outcome returns exit code 2)
+            codex_t3_missing = {
+                "hook_event_name": "PreToolUse",
+                "turn_id": "turn_124",
+                "tool_name": "Bash",
+                "tool_input": {"command": "dku-tool apply-plan --plan t3.json"},
+                "cwd": str(cwd),
+            }
+            res_t3_deny = hook_gate.evaluate_payload(codex_t3_missing)
+            self.assertEqual(res_t3_deny["hookSpecificOutput"]["permissionDecision"], "deny")
+            rc, payload_out, stderr_msg = hook_gate._format_codex_outcome("deny", "Missing confirm")
+            self.assertEqual(rc, 2)
+            self.assertIsNone(payload_out)
+            self.assertEqual(stderr_msg, "Missing confirm")
+
+            # Non-Bash tools (e.g. apply_patch) auto-allow cleanly
+            res_patch = hook_gate.evaluate_payload(
+                {"hook_event_name": "PreToolUse", "turn_id": "turn_125", "tool_name": "apply_patch", "tool_input": {}, "cwd": str(cwd)}
+            )
+            self.assertEqual(res_patch["hookSpecificOutput"]["permissionDecision"], "allow")
 
 
 if __name__ == "__main__":

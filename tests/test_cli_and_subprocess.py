@@ -135,6 +135,47 @@ class TestCLIAndSubprocess(unittest.TestCase):
             self.assertEqual(out_cc["hookSpecificOutput"]["hookEventName"], "PreToolUse")
             self.assertEqual(out_cc["hookSpecificOutput"]["permissionDecision"], "ask")
 
+            # Codex PreToolUse subprocess contract (--dialect codex):
+            # Missing --confirm -> exit code 2 + stderr reason; flag-verified T3 -> exit 0 + allow
+            codex_deny_payload = {
+                "hook_event_name": "PreToolUse",
+                "turn_id": "turn_99",
+                "tool_name": "Bash",
+                "tool_input": {"command": "dku-tool bundle-activate --project P --bundle-id b1 --execute"},
+                "cwd": str(cwd),
+            }
+            proc_cx_deny = subprocess.run(
+                [sys.executable, str(HOOK_SCRIPT), "--dialect", "codex"],
+                input=json.dumps(codex_deny_payload),
+                text=True,
+                capture_output=True,
+                cwd=str(REPO_ROOT),
+                timeout=5,
+                check=False,
+            )
+            self.assertEqual(proc_cx_deny.returncode, 2)
+            self.assertIn("--confirm", proc_cx_deny.stderr)
+
+            codex_ok_payload = {
+                "hook_event_name": "PreToolUse",
+                "turn_id": "turn_100",
+                "tool_name": "Bash",
+                "tool_input": {"command": "dku-tool bundle-activate --project P --bundle-id b1 --execute --confirm P:b1"},
+                "cwd": str(cwd),
+            }
+            proc_cx_ok = subprocess.run(
+                [sys.executable, str(HOOK_SCRIPT), "--dialect", "codex"],
+                input=json.dumps(codex_ok_payload),
+                text=True,
+                capture_output=True,
+                cwd=str(REPO_ROOT),
+                timeout=5,
+                check=False,
+            )
+            self.assertEqual(proc_cx_ok.returncode, 0, msg=proc_cx_ok.stderr)
+            out_cx = json.loads(proc_cx_ok.stdout)
+            self.assertEqual(out_cx["hookSpecificOutput"]["permissionDecision"], "allow")
+
     def test_python_m_dku_tool_help_subprocess(self) -> None:
         env = dict(os.environ)
         env["PYTHONPATH"] = str(REPO_ROOT / "src")

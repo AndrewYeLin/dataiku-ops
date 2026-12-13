@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Stdlib-only PreToolUse safety gate for Antigravity and Claude Code.
+"""Stdlib-only PreToolUse safety gate for Antigravity, Claude Code, and OpenAI Codex.
 
-Reads PreToolUse JSON on stdin, auto-detects Antigravity (`toolCall.args.CommandLine`)
-vs Claude Code (`tool_name == "Bash"`, `tool_input.command`), resolves `--plan`
-relative to `payload["cwd"]`, and emits the matching hook decision JSON.
+Reads PreToolUse JSON on stdin, auto-detects Antigravity (`toolCall.args.CommandLine`),
+Claude Code (`tool_name == "Bash"`, `tool_input.command`), or OpenAI Codex
+(`--dialect codex` / `turn_id` / `CODEX_*`), resolves `--plan` relative to
+`payload["cwd"]`, and emits the matching hook decision JSON / exit code.
 Zero third-party imports so startup stays <50 ms under sh -c / bash / cmd.
 """
 
@@ -515,21 +516,80 @@ def _format_claude_output(decision: str, reason: str) -> dict[str, Any]:
     }
 
 
-def _is_claude_payload(payload: dict[str, Any]) -> bool:
-    return "toolCall" not in payload and ("tool_name" in payload or "tool_input" in payload)
+def _format_codex_outcome(decision: str, reason: str) -> tuple[int, dict[str, Any] | None, str | None]:
+    """Map internal decision to Codex PreToolUse contract (allow=exit 0 JSON, deny=exit 2 + stderr).
+
+    Codex PreToolUse does not support returning permissionDecision='ask'; structurally invalid
+    or unconfirmed mutations remain hard-blocked (exit 2), while flag-verified operations
+    pass to Codex's approval policy and AGENTS.md confirmation guardrails.
+    """
+    if decision == "deny":
+        return 2, None, reason
+    codex_reason = reason
+    if decision in ("ask", "force_ask"):
+        codex_reason = (
+            f"{reason} (Verified plan/confirmation flags; ensure explicit user approval per AGENTS.md.)"
+        )
+    return (
+        0,
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+                "permissionDecisionReason": codex_reason,
+            }
+        },
+        None,
+    )
 
 
-def evaluate_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate an Antigravity or Claude Code PreToolUse stdin payload."""
+def _detect_dialect(payload: dict[str, Any] | None, requested: str = "auto") -> str:
+    if requested in ("antigravity", "claude", "codex"):
+        return requested
+    is_claude_env = "CLAUDE_PLUGIN_ROOT" in os.environ or "CLAUDE_PROJECT_DIR" in os.environ
+    is_codex_env = bool(os.environ.get("CODEX_THREAD_ID")) and not is_claude_env
+
+    if payload is None:
+        if is_claude_env:
+            return "claude"
+        if is_codex_env:
+            return "codex"
+        return "antigravity"
+
+    if "toolCall" in payload:
+        return "antigravity"
+    if "turn_id" in payload and not is_claude_env:
+        return "codex"
+    if is_codex_env and ("tool_name" in payload or "tool_input" in payload):
+        return "codex"
+    if "tool_name" in payload or "tool_input" in payload or is_claude_env:
+        return "claude"
+    return "antigravity"
+
+
+def evaluate_payload(payload: dict[str, Any], *, dialect: str = "auto") -> dict[str, Any]:
+    """Evaluate an Antigravity, Claude Code, or Codex PreToolUse stdin payload."""
     cwd = payload.get("cwd") or "."
+    resolved_dialect = _detect_dialect(payload, requested=dialect)
 
-    if _is_claude_payload(payload):
+    if resolved_dialect in ("claude", "codex"):
         tool_name = str(payload.get("tool_name", ""))
         if tool_name and tool_name != "Bash":
             return _format_claude_output("allow", f"Tool '{tool_name}' is not gated by command hook.")
         tool_input = payload.get("tool_input") or {}
         cmd = tool_input.get("command") or ""
         res = evaluate_command_line(str(cmd), cwd=cwd)
+        if resolved_dialect == "codex":
+            _, codex_json, codex_err = _format_codex_outcome(res["decision"], res["reason"])
+            if codex_json is not None:
+                return codex_json
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": codex_err or res["reason"],
+                }
+            }
         return _format_claude_output(res["decision"], res["reason"])
 
     tool_call = payload.get("toolCall") or {}
@@ -542,25 +602,65 @@ def evaluate_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return evaluate_command_line(str(cmd), cwd=cwd)
 
 
-def main() -> int:
+def _parse_cli_dialect(argv: list[str]) -> str:
+    for idx, tok in enumerate(argv):
+        if tok == "--dialect" and idx + 1 < len(argv):
+            val = argv[idx + 1].lower()
+            if val in ("auto", "antigravity", "claude", "codex"):
+                return val
+        elif tok.startswith("--dialect="):
+            val = tok.split("=", 1)[1].lower()
+            if val in ("auto", "antigravity", "claude", "codex"):
+                return val
+    return "auto"
+
+
+def main(argv: list[str] | None = None) -> int:
+    requested_dialect = _parse_cli_dialect(sys.argv[1:] if argv is None else argv)
     raw = sys.stdin.read()
-    is_claude_env = "CLAUDE_PLUGIN_ROOT" in os.environ or "CLAUDE_PROJECT_DIR" in os.environ
+
     if not raw.strip():
-        empty_res = (
-            _format_claude_output("allow", "Empty hook payload.")
-            if is_claude_env
-            else {"decision": "allow", "reason": "Empty hook payload."}
-        )
-        print(json.dumps(empty_res))
+        resolved = _detect_dialect(None, requested=requested_dialect)
+        if resolved in ("claude", "codex"):
+            print(json.dumps(_format_claude_output("allow", "Empty hook payload.")))
+        else:
+            print(json.dumps({"decision": "allow", "reason": "Empty hook payload."}))
         return 0
+
     try:
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             raise ValueError("Payload must be a JSON object.")
-        result = evaluate_payload(payload)
     except Exception as exc:  # noqa: BLE001
         msg = f"hook_gate failed to parse stdin payload safely: {exc}"
-        result = _format_claude_output("ask", msg) if is_claude_env else {"decision": "ask", "reason": msg}
+        resolved = _detect_dialect(None, requested=requested_dialect)
+        if resolved == "codex":
+            print(msg, file=sys.stderr)
+            return 2
+        if resolved == "claude":
+            print(json.dumps(_format_claude_output("ask", msg)))
+        else:
+            print(json.dumps({"decision": "ask", "reason": msg}))
+        return 0
+
+    resolved = _detect_dialect(payload, requested=requested_dialect)
+    if resolved == "codex":
+        tool_name = str(payload.get("tool_name", ""))
+        if tool_name and tool_name != "Bash":
+            print(json.dumps(_format_claude_output("allow", f"Tool '{tool_name}' is not gated by command hook.")))
+            return 0
+        cwd = payload.get("cwd") or "."
+        tool_input = payload.get("tool_input") or {}
+        cmd = tool_input.get("command") or ""
+        res = evaluate_command_line(str(cmd), cwd=cwd)
+        rc, codex_json, codex_err = _format_codex_outcome(res["decision"], res["reason"])
+        if rc != 0:
+            print(codex_err or res["reason"], file=sys.stderr)
+            return rc
+        print(json.dumps(codex_json))
+        return 0
+
+    result = evaluate_payload(payload, dialect=resolved)
     print(json.dumps(result))
     return 0
 

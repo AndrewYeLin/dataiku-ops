@@ -1,6 +1,6 @@
 # Dataiku Ops (`dataiku-ops`)
 
-Portable Skill, Plugin (Claude Code + Antigravity), Knowledge Base framework, and `dku-tool` CLI for inspecting, diagnosing, deploying, and safely modifying heterogeneous Dataiku DSS projects across **P0 (Introspection)**, **P1 (Guardrailed Mutations)**, **P2 (Deployer & Offline `.zip` Bundles)**, and **P3 (Platform Admin)** using **Personal API Keys**.
+Portable Skill, Plugin (Claude Code + Antigravity), Codex bundle (`.agents/skills/` + `AGENTS.md` + `.codex/hooks.json`), Knowledge Base framework, and `dku-tool` CLI for inspecting, diagnosing, deploying, and safely modifying heterogeneous Dataiku DSS projects across **P0 (Introspection)**, **P1 (Guardrailed Mutations)**, **P2 (Deployer & Offline `.zip` Bundles)**, and **P3 (Platform Admin)** using **Personal API Keys**.
 
 ---
 
@@ -104,7 +104,7 @@ export DKU_KB_ROOT="$HOME/dataiku-kb"
 
 ---
 
-## 4. Deploy on Linux (Claude Code & Antigravity)
+## 4. Deploy on Linux (Claude Code, Antigravity & OpenAI Codex)
 
 ### A. Claude Code
 
@@ -153,6 +153,26 @@ export DKU_KB_ROOT="$HOME/dataiku-kb"
    ```
 
 > **Hook Runtime Prerequisite**: Ensure both `dku-tool` and `python3` (`>=3.10`) are available on `PATH` in the agent's shell environment (`hook_gate.py` uses Python stdlib only and runs in `<50 ms`).
+
+### C. OpenAI Codex (CLI / Desktop / IDE)
+
+1. **Mount as a User-Global or Project Skill** (`~/.agents/skills/` or `<repo>/.agents/skills/`):
+
+   ```bash
+   mkdir -p ~/.agents/skills
+   ln -s /path/to/dataiku-ops/skills/dataiku-ops ~/.agents/skills/dataiku-ops
+   ```
+
+2. **Project Rules (`AGENTS.md`)**: Repository root [AGENTS.md](AGENTS.md) is loaded automatically by Codex at session start (for user-global rules across all repos, append or link it into `~/.codex/AGENTS.md`).
+
+3. **Optional PreToolUse Guardrail (`.codex/hooks.json`)**:
+   - This repository ships [`.codex/hooks.json`](.codex/hooks.json), invoking `python3 ./skills/dataiku-ops/scripts/hook_gate.py --dialect codex` on `Bash`.
+   - Enable hooks in `~/.codex/config.toml` and mark the repository as trusted:
+     ```toml
+     [features]
+     hooks = true
+     ```
+   - Because Codex `PreToolUse` supports `allow` and `deny` (`exit 2` + `stderr`) rather than interactive `ask`, `--dialect codex` hard-blocks (`exit 2`) missing `--plan` files, missing `--confirm` / `--confirm-destructive` flags on Tier-3 commands, and raw mutating `python -c` `dataikuapi` scripts, while leaving final interactive confirmation to Codex's approval policy and `AGENTS.md`.
 
 ---
 

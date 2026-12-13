@@ -847,7 +847,7 @@ class TestMutate(unittest.TestCase):
                         "version: 1",
                         "subtrees:",
                         "  external_ci_variables:",
-                        '    trigger_domains: ["argocd", "variable"]',
+                        '    trigger_domains: ["orchestrator", "variable"]',
                         '    live_signals: ["parameterized_variables"]',
                         '    file: "trees/external-ci-variables.yaml"',
                     ]

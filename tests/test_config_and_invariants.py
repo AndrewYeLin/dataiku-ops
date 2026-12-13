@@ -208,27 +208,27 @@ class TestInvariantsAndKB(unittest.TestCase):
                     [
                         "version: 1",
                         "subtrees:",
-                        "  argocd_vars:",
-                        '    trigger_domains: ["argocd", "variable"]',
+                        "  ci_vars:",
+                        '    trigger_domains: ["orchestrator", "variable"]',
                         '    live_signals: ["parameterized_variables"]',
-                        '    file: "trees/argocd-vars.yaml"',
-                        '    description: "Resolve ArgoCD injected schema/table variables."',
+                        '    file: "trees/ci-vars.yaml"',
+                        '    description: "Resolve CI-injected schema/table variables."',
                     ]
                 ),
                 encoding="utf-8",
             )
-            (kb_root / "trees" / "argocd-vars.yaml").write_text("version: 1\ntree: {}\n", encoding="utf-8")
+            (kb_root / "trees" / "ci-vars.yaml").write_text("version: 1\ntree: {}\n", encoding="utf-8")
 
             kb = load_kb_context(kb_root, "ANY_PROJ")
             self.assertEqual(kb["team_trees_index_path"], str(kb_root / "trees" / "index.yaml"))
-            self.assertIn("argocd_vars", kb["team_trees_index"])
+            self.assertIn("ci_vars", kb["team_trees_index"])
             # Unmatched signals -> zero team subtrees suggested
             self.assertEqual(match_team_trees(kb, signals=[]), [])
             self.assertEqual(match_team_trees(kb, signals=["unrelated_signal"]), [])
 
             hits = match_team_trees(kb, signals=["parameterized_variables"])
             self.assertEqual(len(hits), 1)
-            self.assertEqual(hits[0]["id"], "argocd_vars")
+            self.assertEqual(hits[0]["id"], "ci_vars")
             self.assertTrue(hits[0]["exists"])
             self.assertEqual(hits[0]["matched_signals"], ["parameterized_variables"])
 
