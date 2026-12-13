@@ -3,7 +3,7 @@ name: dataiku-ops
 description: >-
   Discover, diagnose, and safely modify Dataiku DSS projects via dku-tool
   (dataikuapi). Use when locating projects, tracing lineage, diagnosing
-  Redshift/SQL or virtualization, patching schemas (maxLength/types) or
+  SQL dialects or virtualization, patching schemas (maxLength/types) or
   recipes/metadata, inspecting or deploying bundles (.zip and Deployer),
   or querying DSS admin state.
 ---
@@ -31,7 +31,7 @@ schemas, and settings) with **rationale** from Dataiku-native metadata and
    If no leaf matches, follow the 3-tier fallback ladder (`raw-get` -> `guarded-patch` -> `tree-promote`).
 
 2. **Resolve profile, target, or offline bundle**
-   Select environment with `--profile <name>` (`design`, `automation`, `deployer`, `admin`).
+   Select any user-defined environment alias with `--profile <name>` (from `profiles.yaml` or `DKU_<PROFILE>_URL`).
    On live DSS targets, run `dku-tool auth-check` first to confirm `node_type`, `dss_version`, and `dataikuapi_version` compatibility before version-sensitive calls or Level-2 scripting.
    For offline `.zip` bundles, run `dku-tool bundle-inspect --bundle-zip <path>` or `bundle-diff` directly.
    When operating on a DSS project, resolve `<PROJECT_KEY>` via `dku-tool discover --query "<terms>"` if unknown, then run `dku-tool project-digest` and the leaf's read command (`inspect-object` or `explain-sql-mode`).

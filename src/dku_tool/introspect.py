@@ -1062,7 +1062,8 @@ def build_contextual_checks(
     managed = bool(ds_raw.get("managed", False)) if isinstance(ds_raw, dict) else False
     tcm = params.get("tableCreationMode")
 
-    if dataset_type and "redshift" in str(dataset_type).lower():
+    is_redshift = bool(dataset_type and "redshift" in str(dataset_type).lower())
+    if is_redshift:
         conn = params.get("connection") or "<conn>"
         checks.append(
             {
@@ -1082,7 +1083,7 @@ def build_contextual_checks(
                 "ref": "references/checks/manual-ddl-alignment.md",
                 "message": (
                     "Manual DDL + SQL recipe detected: verify matching column ORDER and DATA TYPES across "
-                    "(1) manual creation SQL, (2) SQL recipe SELECT output, and (3) physical table (`SHOW TABLE`)."
+                    "(1) manual creation SQL, (2) SQL recipe SELECT output, and (3) live physical table DDL."
                 ),
             }
         )
@@ -1098,11 +1099,15 @@ def build_contextual_checks(
         checks.append(
             {
                 "id": "float_precision_warning",
-                "ref": "references/dialects/redshift.md",
+                "ref": "references/dialects/redshift.md" if is_redshift else "references/sql-and-virtualization.md",
                 "columns": float_cols,
                 "message": (
-                    "Dataset schema uses binary float/double (Redshift REAL/FLOAT8). "
-                    "Verify DECIMAL(p, s) in manual DDL + explicit SQL CAST if exact numeric precision is required."
+                    (
+                        "Dataset schema uses binary float/double (Redshift REAL/FLOAT8). "
+                        if is_redshift
+                        else "Dataset schema uses IEEE 754 binary float/double. "
+                    )
+                    + "Verify DECIMAL(p, s) in manual DDL + explicit SQL CAST if exact numeric precision is required."
                 ),
             }
         )

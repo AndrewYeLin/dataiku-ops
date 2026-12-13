@@ -88,7 +88,7 @@ def _emit_output(payload: Any, fmt: str, title: str, profile: ProfileConfig | No
 
 def _build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--profile", default=argparse.SUPPRESS, help="Profile name (e.g. design, automation, deployer, admin).")
+    common.add_argument("--profile", default=argparse.SUPPRESS, help="User-defined profile alias in profiles.yaml (e.g. dev, staging, prod).")
     common.add_argument("--profiles-file", default=argparse.SUPPRESS, help="Path to profiles.yaml (overrides DKU_PROFILES_FILE).")
     common.add_argument("--kb-root", default=argparse.SUPPRESS, help="Path to external $DKU_KB_ROOT repository.")
     common.add_argument("--format", choices=["json", "md"], default=argparse.SUPPRESS, help="Output format (default: json).")
@@ -104,7 +104,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="dku-tool",
         description="Guardrailed Dataiku DSS CLI toolkit (P0 introspection, P1 hash-locked mutations, P2 Deployer/Bundles, P3 Admin).",
     )
-    parser.add_argument("--profile", default=None, help="Profile name (e.g. design, automation, deployer, admin).")
+    parser.add_argument("--profile", default=None, help="User-defined profile alias in profiles.yaml (e.g. dev, staging, prod).")
     parser.add_argument("--profiles-file", default=None, help="Path to profiles.yaml (overrides DKU_PROFILES_FILE).")
     parser.add_argument("--kb-root", default=None, help="Path to external $DKU_KB_ROOT repository.")
     parser.add_argument("--format", choices=["json", "md"], default="json", help="Output format (default: json).")

@@ -713,6 +713,23 @@ class TestMutate(unittest.TestCase):
         )
         self.assertEqual(plan_sql["contextual_checks"][0]["dataset"], "RS_TX_AGG")
 
+        # 4) Non-Redshift dataset with float column must NOT point to references/dialects/redshift.md
+        sf_ds = FakeDataset(
+            "SF_FLOAT",
+            raw={
+                "name": "SF_FLOAT",
+                "type": "Snowflake",
+                "managed": True,
+                "params": {"mode": "table", "connection": "sf_dw", "tableCreationMode": "auto"},
+                "schema": {"columns": [{"name": "amt", "type": "float"}]},
+            },
+        )
+        sf_proj = FakeProject("SF_PROJ", datasets=[sf_ds], flow=FakeProjectFlow(FakeFlowGraph({}), []))
+        sf_exp = explain_sql_mode(FakeDSSClient(node_type="DESIGN", projects=[sf_proj]), project_key="SF_PROJ", dataset_name="SF_FLOAT")
+        self.assertEqual([c["id"] for c in sf_exp["contextual_checks"]], ["float_precision_warning"])
+        self.assertEqual(sf_exp["contextual_checks"][0]["ref"], "references/sql-and-virtualization.md")
+        self.assertNotIn("Redshift", sf_exp["contextual_checks"][0]["message"])
+
     def test_allowed_write_node_types_from_global_invariants_honored(self) -> None:
         client_staging = _build_fixture_client(node_type="STAGING_DESIGN")
         # Default global-invariants permits only DESIGN -> STAGING_DESIGN is blocked

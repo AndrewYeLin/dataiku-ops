@@ -63,7 +63,7 @@ tree:
           - "optional:$DKU_KB_ROOT/projects/{project}/adr/*.md"
         ref: "references/sql-and-virtualization.md"
         conditional_refs:
-          - when: "intent diagnoses SQL/DDL AND (dataset type is Redshift OR schema has float/double)"
+          - when: "intent diagnoses SQL/DDL AND dataset type is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent diagnoses SQL/DDL AND tableCreationMode == 'manual' with a SQL recipe"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -122,7 +122,7 @@ tree:
           - "dku-tool diff-plan --project {project} --op set-sql-payload --target {name} --patch-file {patch} --out {plan}"
           - "dku-tool apply-plan --plan {plan}"
         conditional_refs:
-          - when: "intent modifies SQL recipe AND output dataset is Redshift or uses float/double"
+          - when: "intent modifies SQL recipe AND output dataset is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent modifies SQL recipe AND output dataset uses tableCreationMode == 'manual'"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -135,7 +135,7 @@ tree:
           - "dku-tool diff-plan --project {project} --op set-recipe-code --target {name} --patch-file {patch} --out {plan}"
           - "dku-tool apply-plan --plan {plan}"
         conditional_refs:
-          - when: "intent modifies recipe code AND output dataset is Redshift or uses float/double"
+          - when: "intent modifies recipe code AND output dataset is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent modifies SQL script AND output dataset uses tableCreationMode == 'manual'"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -158,7 +158,7 @@ tree:
           - "dku-tool apply-plan --plan {plan}"
         ref: "references/sql-and-virtualization.md"
         conditional_refs:
-          - when: "intent modifies column schema AND (dataset type is Redshift OR schema has float/double)"
+          - when: "intent modifies column schema AND dataset type is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent modifies column schema AND tableCreationMode == 'manual' with a SQL recipe"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -171,7 +171,7 @@ tree:
           - "dku-tool diff-plan --project {project} --op patch-settings --target {name} --patch-file {patch} --out {plan}"
           - "dku-tool apply-plan --plan {plan}"
         conditional_refs:
-          - when: "intent modifies dataset params/DDL AND (dataset type is Redshift OR schema has float/double)"
+          - when: "intent modifies dataset params/DDL AND dataset type is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent modifies dataset params/DDL AND tableCreationMode == 'manual' with a SQL recipe"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -185,7 +185,7 @@ tree:
           - "dku-tool apply-plan --plan {plan}"
         ref: "references/sql-and-virtualization.md"
         conditional_refs:
-          - when: "intent propagates schema AND (target or downstream is Redshift OR uses float/double)"
+          - when: "intent propagates schema AND target or downstream is Redshift"
             ref: "references/dialects/redshift.md"
           - when: "intent propagates schema AND target or downstream uses tableCreationMode == 'manual' with a SQL recipe"
             ref: "references/checks/manual-ddl-alignment.md"
@@ -223,7 +223,7 @@ tree:
         tier: T0
         commands: ["dku-tool audit-kb --project {project}"]
         conditional_refs:
-          - when: "audit inspects project AND encounters Redshift datasets or float/double columns"
+          - when: "audit inspects project AND encounters Redshift datasets"
             ref: "references/dialects/redshift.md"
           - when: "audit inspects project AND encounters tableCreationMode == 'manual' with SQL recipes"
             ref: "references/checks/manual-ddl-alignment.md"

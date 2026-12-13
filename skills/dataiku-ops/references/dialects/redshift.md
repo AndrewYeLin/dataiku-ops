@@ -1,6 +1,6 @@
 # Redshift Dialect & Precision Reference
 
-Load ONLY when diagnosing/auditing SQL or modifying schema/SQL columns **AND** the target dataset uses Redshift or IEEE 754 `float`/`double` columns.
+Load ONLY when diagnosing/auditing SQL or modifying schema/SQL columns **AND** the target dataset uses a Redshift connection.
 
 ## 1. Inspect Physical DDL First
 - Run `dku-tool sql-check --connection <conn> --query "SHOW TABLE <schema>.<table>"` (or `SHOW VIEW <schema>.<view>`) before modifying manual DDL or column types.

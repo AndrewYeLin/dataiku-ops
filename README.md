@@ -51,37 +51,35 @@ python3 -m unittest discover -s tests -v
 Create `$HOME/.config/dataiku-ops/profiles.yaml` (or set `$DKU_PROFILES_FILE` / `--profiles-file`):
 
 ```yaml
-default_profile: design
+default_profile: dev
 
 profiles:
-  design:
-    url: https://dss-design.example.com
-    api_key_env: DKU_API_KEY_DESIGN      # recommended: read secret from env var
+  dev:
+    url: https://dss-dev.example.com
+    api_key_env: DKU_API_KEY_DEV          # recommended: read secret from env var
     no_check_certificate: false
-  automation:
-    url: https://dss-auto.example.com
-    api_key_env: DKU_API_KEY_AUTOMATION
+  staging:
+    url: https://dss-staging.example.com
+    api_key_env: DKU_API_KEY_STAGING
     no_check_certificate: false
-  deployer:
-    url: https://dss-deployer.example.com
-    api_key_env: DKU_API_KEY_DEPLOYER
-    no_check_certificate: false
-  admin:
-    url: https://dss-design.example.com
-    api_key_env: DKU_API_KEY_ADMIN
+  prod:
+    url: https://dss-prod.example.com
+    api_key_env: DKU_API_KEY_PROD
     no_check_certificate: false
 ```
+
+Profile keys (`dev`, `staging`, `prod`, etc.) are completely user-defined aliases matching your environments. `dku-tool` determines the actual DSS node role (`DESIGN`, `AUTOMATION`, `DEPLOYER`) dynamically via `client.get_instance_info()`, independent of profile names.
 
 You can also store `api_key: dkuaps-...` directly in a local `0600`-permissioned `profiles.yaml` or override via environment variables:
 - `DKU_PROFILES_FILE` — path to `profiles.yaml` (defaults to `$HOME/.config/dataiku-ops/profiles.yaml`)
 - `DKU_PROFILE` — active profile name (overridden by `--profile <NAME>`)
 - `DKU_DSS_URL` / `DKU_API_KEY` — direct single-target override
-- `DKU_<PROFILE>_URL` / `DKU_<PROFILE>_API_KEY` — per-profile env overrides (e.g., `DKU_DESIGN_API_KEY`)
+- `DKU_<PROFILE>_URL` / `DKU_<PROFILE>_API_KEY` — per-profile env overrides derived from your profile name (e.g., `DKU_DEV_API_KEY`)
 
 Verify active node role and identity before running changes:
 
 ```bash
-dku-tool auth-check --profile design --format md
+dku-tool auth-check --profile dev --format md
 ```
 
 > **Personal API Key Note**: Admin endpoints (`admin-users`, `admin-connections`, `admin-code-envs`, `admin-plugins`, `admin-globals`, `admin-logs`) and connection capability flags (`allowWrite`) degrade gracefully with a structured HTTP `403` permission notice when invoked with a non-admin personal key.
@@ -102,7 +100,7 @@ export DKU_KB_ROOT="$HOME/dataiku-kb"
 
 - Projects without a folder under `$DKU_KB_ROOT/projects/<KEY>/` work immediately (**cold-start mode**) using `global-invariants.yaml` plus live Dataiku `shortDesc`, `description`, `tags`, `custom.kv`, and `DSSWiki`.
 - Add `$DKU_KB_ROOT/projects/<KEY>/invariants.yaml` and `adr/NNNN-*.md` lazily only for critical projects and decisions passing the 3-question ADR filter.
-- **Pluggable Team Subtrees (`$DKU_KB_ROOT/trees/index.yaml`)**: Keep team-specific workflow conventions (such as ArgoCD/CI `${var}` variable injection or environment-specific SQL cleanup) out of `CONTEXT.md` by placing modular YAML subtrees under `$DKU_KB_ROOT/trees/`. Starter templates live in `skills/dataiku-ops/resources/kb-templates/trees/`; copy them to `$DKU_KB_ROOT/trees/` only if your team uses those conventions. When `dku-tool` detects matching runtime patterns (`detected_signals`), it emits `matched_team_trees` pointers so the agent loads only the relevant team subtree on demand.
+- **Pluggable Team Subtrees (`$DKU_KB_ROOT/trees/index.yaml`)**: Keep team-specific workflow conventions (such as external orchestrator/CI `${var}` variable injection or environment-specific SQL cleanup) out of `CONTEXT.md` by placing modular YAML subtrees under `$DKU_KB_ROOT/trees/`. Starter templates live in `skills/dataiku-ops/resources/kb-templates/trees/`; copy them to `$DKU_KB_ROOT/trees/` only if your team uses those conventions. When `dku-tool` detects matching runtime patterns (`detected_signals`), it emits `matched_team_trees` pointers so the agent loads only the relevant team subtree on demand.
 
 ---
 
@@ -166,10 +164,10 @@ dku-tool bundle-inspect --bundle-zip ./MY_PROJ_v12.zip --format md
 dku-tool bundle-diff --old-zip ./MY_PROJ_v11.zip --new-zip ./MY_PROJ_v12.zip --format md
 
 # Live discovery & 4-layer SQL/virtualization diagnosis
-dku-tool discover --query "ledger" --profile design
-dku-tool explain-sql-mode --project FIN_CORE --dataset CORE_LEDGER_LINES --profile design
+dku-tool discover --query "ledger" --profile dev
+dku-tool explain-sql-mode --project FIN_CORE --dataset CORE_LEDGER_LINES --profile dev
 
 # Hash-locked mutation workflow
-dku-tool diff-plan --project FIN_CORE --op set-sql-payload --target prep_ledger --patch-file ./patch.json --out ./plan.json --profile design
-dku-tool apply-plan --plan ./plan.json --profile design
+dku-tool diff-plan --project FIN_CORE --op set-sql-payload --target prep_ledger --patch-file ./patch.json --out ./plan.json --profile dev
+dku-tool apply-plan --plan ./plan.json --profile dev
 ```

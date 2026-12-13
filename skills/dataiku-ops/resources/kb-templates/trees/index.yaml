@@ -5,7 +5,7 @@ version: 1
 # trigger_domains OR dku-tool reports matching detected_signals / matched_team_trees.
 subtrees:
   external_ci_variables:
-    trigger_domains: ["argocd", "airflow", "gitops", "variable", "parameter", "trigger", "sync", "${"]
+    trigger_domains: ["orchestrator", "ci", "gitops", "variable", "parameter", "trigger", "sync", "${"]
     live_signals: ["parameterized_variables"]
     file: "trees/external-ci-variables.yaml"
-    description: "Resolve CI/orchestrator-injected DSS variables (e.g., ArgoCD schema/table overrides) and prevent GitOps drift."
+    description: "Resolve orchestrator/CI-injected DSS variables (schema/table overrides) and prevent GitOps sync drift."
