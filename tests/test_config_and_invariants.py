@@ -14,6 +14,7 @@ from dku_tool.invariants import (
     evaluate_invariants,
     extract_frontmatter,
     load_kb_context,
+    match_team_trees,
 )
 from tests.fakes import FakeAPIError
 
@@ -26,17 +27,24 @@ class TestYamlAndConfig(unittest.TestCase):
         deployer_tree_path = REPO_ROOT / "skills" / "dataiku-ops" / "references" / "trees" / "deployer.yaml"
         admin_tree_path = REPO_ROOT / "skills" / "dataiku-ops" / "references" / "trees" / "admin.yaml"
         inv_path = REPO_ROOT / "skills" / "dataiku-ops" / "resources" / "kb-templates" / "global-invariants.yaml"
+        team_index_path = REPO_ROOT / "skills" / "dataiku-ops" / "resources" / "kb-templates" / "trees" / "index.yaml"
+        team_ext_path = REPO_ROOT / "skills" / "dataiku-ops" / "resources" / "kb-templates" / "trees" / "external-ci-variables.yaml"
 
         tree = parse_yaml(tree_path.read_text(encoding="utf-8"))
         d_tree = parse_yaml(deployer_tree_path.read_text(encoding="utf-8"))
         a_tree = parse_yaml(admin_tree_path.read_text(encoding="utf-8"))
         inv = parse_yaml(inv_path.read_text(encoding="utf-8"))
+        t_idx = parse_yaml(team_index_path.read_text(encoding="utf-8"))
+        t_ext = parse_yaml(team_ext_path.read_text(encoding="utf-8"))
 
         self.assertEqual(tree["version"], 1)
         self.assertIn("subtrees", tree)
+        self.assertIn("team_subtrees", tree)
         self.assertIn("explain", tree["tree"])
         self.assertIn("deploy", d_tree["tree"])
         self.assertIn("inspect", a_tree["tree"])
+        self.assertIn("external_ci_variables", t_idx["subtrees"])
+        self.assertIn("inspect_or_diagnose", t_ext["tree"])
         self.assertEqual(inv["allowed_write_node_types"], ["DESIGN"])
         self.assertEqual(len(inv["global_rules"]), 3)
         self.assertEqual(inv["global_rules"][0]["match"]["dataset_managed"], True)
@@ -190,6 +198,39 @@ class TestInvariantsAndKB(unittest.TestCase):
         fm, body = extract_frontmatter("---\nstatus: accepted\n---\n# Title\nBody\n")
         self.assertEqual(fm["status"], "accepted")
         self.assertTrue(body.startswith("# Title"))
+
+    def test_team_trees_index_and_signal_matching(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kb_root = Path(tmp)
+            (kb_root / "trees").mkdir(parents=True)
+            (kb_root / "trees" / "index.yaml").write_text(
+                "\n".join(
+                    [
+                        "version: 1",
+                        "subtrees:",
+                        "  argocd_vars:",
+                        '    trigger_domains: ["argocd", "variable"]',
+                        '    live_signals: ["parameterized_variables"]',
+                        '    file: "trees/argocd-vars.yaml"',
+                        '    description: "Resolve ArgoCD injected schema/table variables."',
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (kb_root / "trees" / "argocd-vars.yaml").write_text("version: 1\ntree: {}\n", encoding="utf-8")
+
+            kb = load_kb_context(kb_root, "ANY_PROJ")
+            self.assertEqual(kb["team_trees_index_path"], str(kb_root / "trees" / "index.yaml"))
+            self.assertIn("argocd_vars", kb["team_trees_index"])
+            # Unmatched signals -> zero team subtrees suggested
+            self.assertEqual(match_team_trees(kb, signals=[]), [])
+            self.assertEqual(match_team_trees(kb, signals=["unrelated_signal"]), [])
+
+            hits = match_team_trees(kb, signals=["parameterized_variables"])
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(hits[0]["id"], "argocd_vars")
+            self.assertTrue(hits[0]["exists"])
+            self.assertEqual(hits[0]["matched_signals"], ["parameterized_variables"])
 
 
 if __name__ == "__main__":

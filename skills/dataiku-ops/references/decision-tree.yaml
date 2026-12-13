@@ -9,6 +9,11 @@ subtrees:
     trigger_domains: ["users", "groups", "code-env", "plugin", "admin-connections", "global-variables", "logs", "licensing"]
     file: "references/trees/admin.yaml"
 
+# Optional team-owned pluggable decision subtrees externalized under $DKU_KB_ROOT:
+team_subtrees:
+  index_file: "$DKU_KB_ROOT/trees/index.yaml"
+  load_rule: "Scan the lightweight index only when $DKU_KB_ROOT/trees/index.yaml exists. Read a referenced subtree file ONLY when user intent matches trigger_domains OR dku-tool emits matching detected_signals / matched_team_trees."
+
 fallback_ladder:
   level_1_safe_read:
     description: "Uncovered read question -> inspect live JSON without guessing."

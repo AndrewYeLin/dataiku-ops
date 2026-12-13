@@ -13,10 +13,12 @@ from dku_tool.invariants import (
     build_dataset_structural_context,
     evaluate_invariants,
     load_kb_context,
+    match_team_trees,
 )
 from dku_tool.introspect import (
     build_contextual_checks,
     canonical_sha256,
+    detect_live_signals,
     extract_raw_settings,
     lineage,
     serialize_scenario_run,
@@ -741,6 +743,17 @@ def diff_plan(
                             seen_keys.add(dedup_key)
                             contextual_checks.append({**chk, "dataset": out_ref})
 
+    signal_sources: list[Any] = [patch_data]
+    if target_type == "dataset":
+        ds_snap = snapshot.get("settings") if op == "patch-schema" else snapshot
+        if isinstance(ds_snap, dict):
+            signal_sources.append(ds_snap.get("params"))
+    elif target_type == "recipe" and isinstance(snapshot, dict):
+        r_snap = snapshot.get("recipe") if isinstance(snapshot.get("recipe"), dict) else snapshot
+        signal_sources.extend([snapshot.get("payload"), snapshot.get("code"), r_snap.get("params") if isinstance(r_snap, dict) else None])
+    detected_signals = detect_live_signals(extra_values=signal_sources, op=op)
+    matched_team_trees = match_team_trees(kb, signals=detected_signals)
+
     plan: dict[str, Any] = {
         "plan_version": 1,
         "tier": tier,
@@ -759,6 +772,8 @@ def diff_plan(
         "blast_radius": blast_radius,
         "invariants": inv_result,
         "contextual_checks": contextual_checks,
+        "detected_signals": detected_signals,
+        "matched_team_trees": matched_team_trees,
         "diff": diff_summary,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }

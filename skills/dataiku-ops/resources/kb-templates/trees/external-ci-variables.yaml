@@ -1,0 +1,34 @@
+version: 1
+
+# Example pluggable team subtree for projects whose schema/table names or SQL
+# queries are parameterized with ${var} placeholders injected by an external
+# orchestrator (e.g., ArgoCD, GitOps workflows, Airflow, or CI/CD pipelines).
+# Keep vendor/team-specific rules here rather than bloating CONTEXT.md.
+tree:
+  inspect_or_diagnose:
+    parameterized_variables:
+      gate_resolve_external_variables:
+        condition: "dataset params (schema/table/query/DDL) or recipe SQL contain ${var} placeholders"
+        tier: T0
+        commands:
+          - "dku-tool inspect-object --project {project} --type project --name {project}"
+          - "dku-tool inspect-object --project {project} --type dataset --name {dataset}"
+        guidance:
+          - "Inspect project standard and local variables first to resolve every ${var} placeholder before probing physical warehouse tables (such as Redshift SHOW TABLE)."
+          - "Treat live DSS standard variables as potentially stale or default placeholders when an external orchestrator (such as ArgoCD or CI) injects runtime values per trigger."
+          - "Ask the user which target environment or orchestrator parameter set applies whenever resolved variables look like defaults or target non-prod."
+        completion: "All ${var} placeholders resolved to concrete schema/table identifiers or confirmed with the user."
+
+  modify:
+    parameterized_variables:
+      gate_gitops_variable_drift:
+        condition: "updating project variables or parameterized dataset params in an externally triggered project"
+        tier: T2
+        commands:
+          - "dku-tool inspect-object --project {project} --type project --name {project}"
+          - "dku-tool diff-plan --project {project} --op update-variables --target {project} --patch-file {patch} --out {plan}"
+          - "dku-tool apply-plan --plan {plan}"
+        guidance:
+          - "Check whether standard variables are owned by an external orchestrator (ArgoCD/GitOps). Warn the user that manual DSS edits may be overwritten on the next automated sync unless updated upstream."
+          - "Prefer local variables for node-local testing when external sync manages standard variables, and verify downstream dataset params after any variable change."
+        completion: "GitOps/orchestrator ownership checked; diff-plan verified and approved before applying variable updates."

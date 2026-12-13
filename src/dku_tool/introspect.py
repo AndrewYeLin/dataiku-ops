@@ -16,6 +16,7 @@ from dku_tool.invariants import (
     evaluate_invariants,
     find_matching_adrs,
     load_kb_context,
+    match_team_trees,
 )
 
 
@@ -389,6 +390,7 @@ def project_digest(
     datasets_summary: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = [w for w in (meta_warn, var_warn, settings_warn, ds_warn) if w]
     warnings.extend(conn_warnings)
+    has_parameterized_ds = False
 
     for item in ds_items or []:
         dname = str(item.get("name") if isinstance(item, dict) else getattr(item, "name", ""))
@@ -406,6 +408,8 @@ def project_digest(
         raw = raw or {}
         params = raw.get("params") or {}
         flow_opts = raw.get("flowOptions") or {}
+        if _contains_dss_var_template(params):
+            has_parameterized_ds = True
         datasets_summary.append(
             {
                 "name": dname,
@@ -493,6 +497,8 @@ def project_digest(
     meta_dict = metadata or {}
     std_vars = (variables or {}).get("standard") or {}
     loc_vars = (variables or {}).get("local") or {}
+    proj_signals = ["parameterized_variables"] if has_parameterized_ds else []
+    matched_trees = match_team_trees(kb, signals=proj_signals)
 
     return {
         "projectKey": project_key,
@@ -531,8 +537,12 @@ def project_digest(
             "global_invariants_source": kb["global_invariants_source"],
             "project_invariants_source": kb["project_invariants_source"],
             "adrs_count": len(kb["adrs"]),
+            "team_trees_index_path": kb.get("team_trees_index_path"),
+            "team_trees_count": len(kb.get("team_trees_index") or {}),
             "tier1_fallback": "DSSWiki + native shortDesc/description/tags" if not kb["project_kb_present"] else "Git KB + DSS native",
         },
+        "detected_signals": proj_signals,
+        "matched_team_trees": matched_trees,
         "warnings": warnings,
     }
 
@@ -614,6 +624,8 @@ def inspect_object(
         inv = evaluate_invariants(ctx, kb_bundle=kb)
         tags = (metadata or {}).get("tags") or raw.get("tags") or []
         adrs = find_matching_adrs(kb, dataset_name=name, zone_name=(zone or {}).get("name"), tags=tags)
+        signals = detect_live_signals(params=raw.get("params"))
+        matched_trees = match_team_trees(kb, signals=signals)
 
         return {
             "projectKey": project_key,
@@ -630,6 +642,8 @@ def inspect_object(
             "data_quality_rules": dq_rules,
             "invariants": inv,
             "matching_adrs": adrs,
+            "detected_signals": signals,
+            "matched_team_trees": matched_trees,
             "discussions": discussions if with_discussions else None,
             "warnings": warnings,
         }
@@ -699,6 +713,8 @@ def inspect_object(
 
         tags = (metadata or {}).get("tags") or recipe_def.get("tags") or []
         adrs = find_matching_adrs(kb, recipe_name=name, tags=tags)
+        signals = detect_live_signals(params=recipe_def.get("params"), payload=payload_content)
+        matched_trees = match_team_trees(kb, signals=signals)
 
         return {
             "projectKey": project_key,
@@ -721,6 +737,8 @@ def inspect_object(
             "status": status_details,
             "settings_raw": raw,
             "matching_adrs": adrs,
+            "detected_signals": signals,
+            "matched_team_trees": matched_trees,
             "discussions": discussions if with_discussions else None,
             "warnings": warnings,
         }
@@ -996,6 +1014,40 @@ def lineage(
     }
 
 
+_DSS_VAR_TEMPLATE_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_.\-]*\}")
+
+
+def _contains_dss_var_template(value: Any, *, _depth: int = 0) -> bool:
+    if value is None or _depth > 8:
+        return False
+    if isinstance(value, str):
+        return bool(_DSS_VAR_TEMPLATE_RE.search(value))
+    if isinstance(value, dict):
+        return any(_contains_dss_var_template(v, _depth=_depth + 1) for v in value.values())
+    if isinstance(value, (list, tuple, set)):
+        return any(_contains_dss_var_template(v, _depth=_depth + 1) for v in value)
+    return False
+
+
+def detect_live_signals(
+    *,
+    params: Any = None,
+    payload: Any = None,
+    extra_values: Any = None,
+    op: str | None = None,
+) -> list[str]:
+    """Emit compact generic runtime pattern signals to trigger pluggable team subtrees."""
+    signals: list[str] = []
+    if (
+        op == "update-variables"
+        or _contains_dss_var_template(params)
+        or _contains_dss_var_template(payload)
+        or _contains_dss_var_template(extra_values)
+    ):
+        signals.append("parameterized_variables")
+    return signals
+
+
 def build_contextual_checks(
     *,
     dataset_type: str | None,
@@ -1138,6 +1190,7 @@ def explain_sql_mode(
     # Layer 4: Upstream and downstream recipes from flow graph
     upstream_recipes: list[dict[str, Any]] = []
     downstream_recipes: list[dict[str, Any]] = []
+    upstream_recipe_payloads: list[Any] = []
     graph, gwarn = safe_call(lambda: project.get_flow().get_graph(), "flow.get_graph")
     if gwarn:
         warnings.append(gwarn)
@@ -1169,6 +1222,12 @@ def explain_sql_mode(
                     elif r_settings is not None:
                         r_raw = extract_raw_settings(r_settings, "recipe")
                         r_def = r_raw.get("recipe") if isinstance(r_raw.get("recipe"), dict) else r_raw
+                        if hasattr(r_settings, "get_payload"):
+                            upstream_recipe_payloads.append(r_settings.get_payload())
+                        elif hasattr(r_settings, "get_code"):
+                            upstream_recipe_payloads.append(r_settings.get_code())
+                        else:
+                            upstream_recipe_payloads.append(r_def.get("payload"))
                         rinfo.update(
                             {
                                 "type": getattr(r_settings, "type", None) or r_def.get("type"),
@@ -1234,6 +1293,8 @@ def explain_sql_mode(
         has_sql_recipe=has_sql_recipe,
         include_alignment=True,
     )
+    signals = detect_live_signals(params=params, payload=upstream_recipe_payloads)
+    matched_trees = match_team_trees(kb, signals=signals)
 
     return {
         "projectKey": project_key,
@@ -1257,6 +1318,8 @@ def explain_sql_mode(
         },
         "invariants": inv,
         "contextual_checks": contextual_checks,
+        "detected_signals": signals,
+        "matched_team_trees": matched_trees,
         "warnings": warnings,
     }
 

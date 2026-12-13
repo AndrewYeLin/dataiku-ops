@@ -1,0 +1,11 @@
+version: 1
+
+# Lightweight trigger index for pluggable team subtrees stored under $DKU_KB_ROOT/trees/.
+# Agents scan this small index first and load a subtree file ONLY when intent matches
+# trigger_domains OR dku-tool reports matching detected_signals / matched_team_trees.
+subtrees:
+  external_ci_variables:
+    trigger_domains: ["argocd", "airflow", "gitops", "variable", "parameter", "trigger", "sync", "${"]
+    live_signals: ["parameterized_variables"]
+    file: "trees/external-ci-variables.yaml"
+    description: "Resolve CI/orchestrator-injected DSS variables (e.g., ArgoCD schema/table overrides) and prevent GitOps drift."

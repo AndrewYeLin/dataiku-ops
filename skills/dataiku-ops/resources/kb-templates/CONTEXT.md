@@ -35,3 +35,6 @@ Primary SQL warehouse environment; inspect live physical DDL via `dku-tool sql-c
 
 **Architecture Layers (e.g., `TTS Layer` Stop Boundary)**:
 Define project zone boundaries and warehouse tiers here (for example, marking `TTS Layer` as a lineage/mutation stop boundary) so agents halt traversal at the intended layer rather than modifying upstream source tiers.
+
+**Pluggable Team Workflow Subtrees (`$DKU_KB_ROOT/trees/index.yaml`)**:
+Do not bloat `CONTEXT.md` with conditional CI/orchestrator rules (such as ArgoCD or Airflow variable injection or environment-specific SQL cleanup). Register modular YAML subtrees in `$DKU_KB_ROOT/trees/index.yaml` so they load only when matched by intent or `dku-tool` runtime signals.

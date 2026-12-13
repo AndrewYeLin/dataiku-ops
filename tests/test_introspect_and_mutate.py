@@ -747,6 +747,132 @@ class TestMutate(unittest.TestCase):
             res = apply_plan(client_staging, plan_path=plan_path, kb_root=kb_root)
             self.assertTrue(res["applied"])
 
+    def test_pluggable_team_subtree_signal_for_parameterized_variables(self) -> None:
+        param_ds = FakeDataset(
+            "PARAM_ORDERS",
+            raw={
+                "name": "PARAM_ORDERS",
+                "type": "Redshift",
+                "managed": True,
+                "params": {
+                    "mode": "table",
+                    "connection": "rs_dw",
+                    "schema": "${env_schema}",
+                    "table": "${tbl_prefix}_orders",
+                    "tableCreationMode": "auto",
+                },
+                "flowOptions": {"virtualizable": False},
+                "schema": {"columns": [{"name": "id", "type": "bigint"}]},
+            },
+        )
+        plain_ds = FakeDataset(
+            "STATIC_ORDERS",
+            raw={
+                "name": "STATIC_ORDERS",
+                "type": "Redshift",
+                "managed": True,
+                "params": {
+                    "mode": "table",
+                    "connection": "rs_dw",
+                    "schema": "dw",
+                    "table": "static_orders",
+                    "tableCreationMode": "auto",
+                },
+                "flowOptions": {"virtualizable": False},
+                "schema": {"columns": [{"name": "id", "type": "bigint"}]},
+            },
+        )
+        recipe = FakeRecipe(
+            "build_param_orders",
+            "sql_query",
+            payload="SELECT id FROM ${src_schema}.raw_orders",
+            inputs={"main": {"items": [{"ref": "STATIC_ORDERS"}]}},
+            outputs={"main": {"items": [{"ref": "PARAM_ORDERS"}]}},
+        )
+        graph = FakeFlowGraph(
+            {
+                "dataset_STATIC_ORDERS": {
+                    "type": "COMPUTABLE_DATASET",
+                    "ref": "STATIC_ORDERS",
+                    "predecessors": [],
+                    "successors": ["recipe_build_param_orders"],
+                },
+                "recipe_build_param_orders": {
+                    "type": "RUNNABLE_RECIPE",
+                    "subType": "sql_query",
+                    "ref": "build_param_orders",
+                    "predecessors": ["dataset_STATIC_ORDERS"],
+                    "successors": ["dataset_PARAM_ORDERS"],
+                },
+                "dataset_PARAM_ORDERS": {
+                    "type": "COMPUTABLE_DATASET",
+                    "ref": "PARAM_ORDERS",
+                    "predecessors": ["recipe_build_param_orders"],
+                    "successors": [],
+                },
+            }
+        )
+        proj = FakeProject(
+            "PARAM_PROJ",
+            datasets=[param_ds, plain_ds],
+            recipes=[recipe],
+            flow=FakeProjectFlow(graph, []),
+            variables={"standard": {"env_schema": "dev_dw", "tbl_prefix": "v1"}, "local": {}},
+        )
+        client = FakeDSSClient(node_type="DESIGN", projects=[proj])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            kb_root = Path(tmp)
+            (kb_root / "trees").mkdir(parents=True)
+            (kb_root / "trees" / "index.yaml").write_text(
+                "\n".join(
+                    [
+                        "version: 1",
+                        "subtrees:",
+                        "  external_ci_variables:",
+                        '    trigger_domains: ["argocd", "variable"]',
+                        '    live_signals: ["parameterized_variables"]',
+                        '    file: "trees/external-ci-variables.yaml"',
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (kb_root / "trees" / "external-ci-variables.yaml").write_text("version: 1\ntree: {}\n", encoding="utf-8")
+
+            # Parameterized dataset triggers signal and matched_team_trees across P0/explain/plan
+            insp_param = inspect_object(client, project_key="PARAM_PROJ", obj_type="dataset", name="PARAM_ORDERS", kb_root=kb_root)
+            self.assertEqual(insp_param["detected_signals"], ["parameterized_variables"])
+            self.assertEqual([t["id"] for t in insp_param["matched_team_trees"]], ["external_ci_variables"])
+
+            exp_param = explain_sql_mode(client, project_key="PARAM_PROJ", dataset_name="PARAM_ORDERS", kb_root=kb_root)
+            self.assertEqual(exp_param["detected_signals"], ["parameterized_variables"])
+            self.assertEqual([t["id"] for t in exp_param["matched_team_trees"]], ["external_ci_variables"])
+
+            digest = project_digest(client, project_key="PARAM_PROJ", kb_root=kb_root)
+            self.assertEqual(digest["detected_signals"], ["parameterized_variables"])
+            self.assertEqual(digest["kb_status"]["team_trees_count"], 1)
+
+            # Static dataset emits zero signals and zero matched team subtrees
+            insp_static = inspect_object(client, project_key="PARAM_PROJ", obj_type="dataset", name="STATIC_ORDERS", kb_root=kb_root)
+            self.assertEqual(insp_static["detected_signals"], [])
+            self.assertEqual(insp_static["matched_team_trees"], [])
+
+            exp_static = explain_sql_mode(client, project_key="PARAM_PROJ", dataset_name="STATIC_ORDERS", kb_root=kb_root)
+            self.assertEqual(exp_static["detected_signals"], [])
+            self.assertEqual(exp_static["matched_team_trees"], [])
+
+            # update-variables diff-plan also surfaces team subtree signal
+            plan_vars = diff_plan(
+                client,
+                project_key="PARAM_PROJ",
+                op="update-variables",
+                target="PARAM_PROJ",
+                patch={"variables": {"standard": {"env_schema": "uat_dw"}}},
+                kb_root=kb_root,
+            )
+            self.assertEqual(plan_vars["detected_signals"], ["parameterized_variables"])
+            self.assertEqual([t["id"] for t in plan_vars["matched_team_trees"]], ["external_ci_variables"])
+
 
 if __name__ == "__main__":
     unittest.main()

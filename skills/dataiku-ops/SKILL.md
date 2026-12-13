@@ -26,6 +26,7 @@ schemas, and settings) with **rationale** from Dataiku-native metadata and
 1. **Traverse the decision tree**
    Read [decision-tree.yaml](references/decision-tree.yaml) and walk `Action Mode -> Target Domain -> Context Gate -> Outcome`.
    Load subtrees only when matched: [deployer.yaml](references/trees/deployer.yaml) (P2) or [admin.yaml](references/trees/admin.yaml) (P3).
+   If `$DKU_KB_ROOT/trees/index.yaml` exists, scan its trigger index and load a team subtree ONLY when `trigger_domains` or `dku-tool` `detected_signals` / `matched_team_trees` match.
    Load `conditional_refs` / `contextual_checks` ([redshift.md](references/dialects/redshift.md), [manual-ddl-alignment.md](references/checks/manual-ddl-alignment.md)) ONLY when both the action and live state trigger them.
    If no leaf matches, follow the 3-tier fallback ladder (`raw-get` -> `guarded-patch` -> `tree-promote`).
 

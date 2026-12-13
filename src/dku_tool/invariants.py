@@ -103,6 +103,71 @@ def _load_adrs(adr_dir: Path) -> list[dict[str, Any]]:
     return adrs
 
 
+def _load_team_trees_index(kb_root: Path | None) -> tuple[str | None, dict[str, dict[str, Any]]]:
+    if kb_root is None:
+        return None, {}
+    index_path = kb_root / "trees" / "index.yaml"
+    if not index_path.exists():
+        return None, {}
+    parsed = load_yaml_file(index_path)
+    if not isinstance(parsed, dict):
+        return str(index_path), {}
+    subtrees = parsed.get("subtrees")
+    if not isinstance(subtrees, dict):
+        return str(index_path), {}
+
+    normalized: dict[str, dict[str, Any]] = {}
+    for sid, entry in subtrees.items():
+        if not isinstance(entry, dict):
+            continue
+        raw_file = str(entry.get("file") or "").strip()
+        resolved_path = ""
+        exists = False
+        if raw_file:
+            candidate = Path(raw_file)
+            if not candidate.is_absolute():
+                candidate = kb_root / candidate
+            resolved_path = str(candidate)
+            exists = candidate.exists()
+        normalized[str(sid)] = {
+            "trigger_domains": [str(x) for x in (entry.get("trigger_domains") or []) if x is not None],
+            "live_signals": [str(x) for x in (entry.get("live_signals") or []) if x is not None],
+            "file": raw_file,
+            "resolved_file": resolved_path,
+            "exists": exists,
+            "description": entry.get("description"),
+        }
+    return str(index_path), normalized
+
+
+def match_team_trees(kb_bundle: dict[str, Any], *, signals: list[str] | None = None) -> list[dict[str, Any]]:
+    """Return pluggable team subtree pointers matching emitted live signals (zero reads when unmatched)."""
+    active_signals = {str(s) for s in (signals or []) if s}
+    if not active_signals:
+        return []
+    index = kb_bundle.get("team_trees_index") or {}
+    if not isinstance(index, dict):
+        return []
+    matched: list[dict[str, Any]] = []
+    for sid, entry in index.items():
+        if not isinstance(entry, dict):
+            continue
+        declared = [str(s) for s in (entry.get("live_signals") or []) if s]
+        hits = [s for s in declared if s in active_signals]
+        if hits:
+            matched.append(
+                {
+                    "id": str(sid),
+                    "file": entry.get("file"),
+                    "resolved_file": entry.get("resolved_file"),
+                    "exists": bool(entry.get("exists", False)),
+                    "matched_signals": hits,
+                    "description": entry.get("description"),
+                }
+            )
+    return matched
+
+
 def load_kb_context(kb_root: Path | None, project_key: str | None = None) -> dict[str, Any]:
     """Load global invariants plus optional per-project invariants, ADRs, and CONTEXT.md status."""
     global_invariants = DEFAULT_GLOBAL_INVARIANTS
@@ -153,6 +218,8 @@ def load_kb_context(kb_root: Path | None, project_key: str | None = None) -> dic
                         project_invariants_source = str(inv_file)
                 adrs = _load_adrs(proj_dir / "adr")
 
+    team_trees_index_path, team_trees_index = _load_team_trees_index(kb_root)
+
     return {
         "kb_root": str(kb_root) if kb_root else None,
         "context_md_path": context_md_path,
@@ -162,6 +229,8 @@ def load_kb_context(kb_root: Path | None, project_key: str | None = None) -> dic
         "project_invariants": project_invariants,
         "project_invariants_source": project_invariants_source,
         "adrs": adrs,
+        "team_trees_index_path": team_trees_index_path,
+        "team_trees_index": team_trees_index,
     }
 
 

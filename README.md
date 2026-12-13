@@ -102,6 +102,7 @@ export DKU_KB_ROOT="$HOME/dataiku-kb"
 
 - Projects without a folder under `$DKU_KB_ROOT/projects/<KEY>/` work immediately (**cold-start mode**) using `global-invariants.yaml` plus live Dataiku `shortDesc`, `description`, `tags`, `custom.kv`, and `DSSWiki`.
 - Add `$DKU_KB_ROOT/projects/<KEY>/invariants.yaml` and `adr/NNNN-*.md` lazily only for critical projects and decisions passing the 3-question ADR filter.
+- **Pluggable Team Subtrees (`$DKU_KB_ROOT/trees/index.yaml`)**: Keep team-specific workflow conventions (such as ArgoCD/CI `${var}` variable injection or environment-specific SQL cleanup) out of `CONTEXT.md` by placing modular YAML subtrees under `$DKU_KB_ROOT/trees/`. Starter templates live in `skills/dataiku-ops/resources/kb-templates/trees/`; copy them to `$DKU_KB_ROOT/trees/` only if your team uses those conventions. When `dku-tool` detects matching runtime patterns (`detected_signals`), it emits `matched_team_trees` pointers so the agent loads only the relevant team subtree on demand.
 
 ---
 
