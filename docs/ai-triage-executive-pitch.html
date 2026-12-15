@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Enabled Triage & Dataiku Engineering Foundation — Executive Brief</title>
+
+    <!-- Google Fonts: Architectural Editorial Pairing (Manrope Display + IBM Plex Sans Body + JetBrains Mono Metrics) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           THEME VARIABLES & EDITORIAL DESIGN TOKENS
+           =========================================== */
+        :root {
+            --stage-bg: #111622;
+            --slide-bg: #F6F5F0;
+            --surface-card: #FFFFFF;
+            --surface-subtle: #ECEAE2;
+            --surface-navy: #0F172A;
+            --surface-navy-2: #162238;
+
+            --ink-primary: #0F172A;
+            --ink-secondary: #475569;
+            --ink-muted: #64748B;
+            --ink-on-dark: #F8FAFC;
+            --ink-on-dark-muted: #CBD5E1;
+
+            --cobalt: #1D4ED8;
+            --cobalt-soft: #EFF6FF;
+            --cobalt-border: #BFDBFE;
+
+            --crimson: #B91C1C;
+            --crimson-soft: #FEF2F2;
+            --crimson-border: #FECACA;
+
+            --amber: #B45309;
+            --amber-soft: #FFFBEB;
+            --amber-border: #FDE68A;
+
+            --emerald: #047857;
+            --emerald-bright: #10B981;
+            --emerald-soft: #ECFDF5;
+            --emerald-border: #A7F3D0;
+
+            --rule-line: #D6D3C9;
+
+            --font-display: 'Manrope', sans-serif;
+            --font-body: 'IBM Plex Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --duration-normal: 0.55s;
+        }
+
+        /* ===========================================
+           BASE RESET
+           =========================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ===========================================
+           FIXED 16:9 STAGE: MANDATORY BASE STYLES
+           Include this ENTIRE file in every presentation.
+           Slides are authored at 1920x1080 and scaled as a whole.
+           =========================================== */
+
+        /* 1. Lock the browser viewport */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 2. Full-window deck viewport */
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 3. Fixed 16:9 design canvas.
+           JavaScript sets transform: translate(...) scale(...). */
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        /* 4. Slides stack inside the fixed stage.
+           Content must be laid out at 1920x1080, not reflowed per device. */
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        /* 5. Keep media inside authored slide bounds */
+        img,
+        video,
+        canvas,
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* 6. Presentation chrome stays outside the slide design system */
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+
+        /* 7. Print one fixed-size slide per page */
+        @media print {
+            @page {
+                size: 1920px 1080px;
+                margin: 0;
+            }
+
+            html,
+            body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+
+            .deck-controls,
+            .edit-hotzone,
+            .edit-toggle,
+            .edit-banner {
+                display: none !important;
+            }
+        }
+
+        /* 8. Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           ARCHITECTURAL GRID & SLIDE FRAME (1920x1080)
+           =========================================== */
+        .slide {
+            font-family: var(--font-body);
+            color: var(--ink-primary);
+            padding: 52px 76px 46px;
+            background-color: var(--slide-bg);
+            background-image:
+                linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+            background-size: 48px 48px;
+        }
+
+        .slide::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 7px;
+            background: linear-gradient(90deg, var(--surface-navy) 0%, var(--cobalt) 65%, var(--emerald-bright) 100%);
+        }
+
+        .slide-shell {
+            position: relative;
+            width: 1768px;
+            height: 982px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* ===========================================
+           REVEAL ANIMATIONS
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity var(--duration-normal) var(--ease-out-expo),
+                        transform var(--duration-normal) var(--ease-out-expo);
+        }
+
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal.d1 { transition-delay: 0.06s; }
+        .reveal.d2 { transition-delay: 0.14s; }
+        .reveal.d3 { transition-delay: 0.22s; }
+        .reveal.d4 { transition-delay: 0.30s; }
+        .reveal.d5 { transition-delay: 0.38s; }
+
+        /* ===========================================
+           HEADER & FOOTER CHROME INSIDE SLIDE
+           =========================================== */
+        .slide-header {
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--ink-primary);
+        }
+
+        .eyebrow-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .era-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--cobalt);
+        }
+
+        .era-pill {
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .brief-tag {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.07em;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+        }
+
+        .action-title {
+            font-family: var(--font-display);
+            font-size: 40px;
+            font-weight: 800;
+            line-height: 1.16;
+            letter-spacing: -0.02em;
+            color: var(--ink-primary);
+            max-width: 1720px;
+        }
+
+        .slide-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 14px;
+            border-top: 1px solid var(--rule-line);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--ink-muted);
+        }
+
+        .timeline-crumbs {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .crumb {
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .crumb:hover {
+            background: var(--surface-subtle);
+            color: var(--ink-primary);
+        }
+
+        .crumb.is-current {
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            font-weight: 700;
+        }
+
+        /* ===========================================
+           COMMON CARD & BADGE COMPONENTS
+           =========================================== */
+        .section-kicker {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background: var(--surface-card);
+            border: 1px solid var(--rule-line);
+            border-radius: 10px;
+            padding: 24px 28px;
+        }
+
+        .bullet-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .bullet-list li {
+            position: relative;
+            padding-left: 22px;
+            font-size: 20px;
+            line-height: 1.4;
+            color: var(--ink-secondary);
+        }
+
+        .bullet-list li::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 10px;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            background: currentColor;
+        }
+
+        .bullet-list strong {
+            color: var(--ink-primary);
+            font-weight: 600;
+        }
+
+        /* ===========================================
+           SLIDE 1: PAST (DUAL FAILURE + APPROACH SHIFT)
+           =========================================== */
+        .s1-body {
+            height: 756px;
+            display: grid;
+            grid-template-columns: 880px 852px;
+            gap: 36px;
+            align-items: stretch;
+        }
+
+        .s1-left {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .problem-card {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border-left-width: 6px;
+        }
+
+        .problem-card.macro {
+            border-left-color: var(--crimson);
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFF8F8 100%);
+        }
+
+        .problem-card.micro {
+            border-left-color: var(--amber);
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFFDF5 100%);
+        }
+
+        .card-head-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-family: var(--font-display);
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--ink-primary);
+            line-height: 1.22;
+        }
+
+        .tag-chip {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+
+        .tag-crimson {
+            background: var(--crimson-soft);
+            color: var(--crimson);
+            border: 1px solid var(--crimson-border);
+        }
+
+        .tag-amber {
+            background: var(--amber-soft);
+            color: var(--amber);
+            border: 1px solid var(--amber-border);
+        }
+
+        .tag-cobalt {
+            background: var(--cobalt-soft);
+            color: var(--cobalt);
+            border: 1px solid var(--cobalt-border);
+        }
+
+        .tag-emerald {
+            background: var(--emerald-soft);
+            color: var(--emerald);
+            border: 1px solid var(--emerald-border);
+        }
+
+        .role-strip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 14px;
+            padding: 12px 16px;
+            background: var(--crimson-soft);
+            border: 1px solid var(--crimson-border);
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--crimson);
+            font-weight: 600;
+        }
+
+        .relay-strip {
+            margin-top: 14px;
+            padding: 12px 16px;
+            background: var(--amber-soft);
+            border: 1px solid var(--amber-border);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .s1-right {
+            background: var(--surface-navy);
+            color: var(--ink-on-dark);
+            border-radius: 12px;
+            padding: 28px 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid #1E293B;
+        }
+
+        .old-loop-bar {
+            background: rgba(185, 28, 28, 0.16);
+            border: 1px dashed rgba(248, 113, 113, 0.55);
+            border-radius: 8px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-family: var(--font-mono);
+            font-size: 15px;
+            color: #FCA5A5;
+        }
+
+        .approach-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin: 18px 0;
+        }
+
+        .step-box {
+            background: var(--surface-navy-2);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-left: 5px solid var(--cobalt);
+            border-radius: 8px;
+            padding: 18px 22px;
+            display: grid;
+            grid-template-columns: 74px 1fr;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .step-box.is-split {
+            border-left-color: #38BDF8;
+        }
+
+        .step-box.is-order {
+            border-left-color: var(--emerald-bright);
+        }
+
+        .step-num {
+            font-family: var(--font-mono);
+            font-size: 28px;
+            font-weight: 700;
+            color: #60A5FA;
+            line-height: 1;
+        }
+
+        .step-box.is-order .step-num {
+            color: var(--emerald-bright);
+        }
+
+        .step-title {
+            font-family: var(--font-display);
+            font-size: 23px;
+            font-weight: 700;
+            color: #FFFFFF;
+            margin-bottom: 5px;
+        }
+
+        .step-desc {
+            font-size: 18px;
+            line-height: 1.38;
+            color: var(--ink-on-dark-muted);
+        }
+
+        .routing-outcomes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .route-pill {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 7px;
+            padding: 12px 14px;
+        }
+
+        .route-pill-k {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: #93C5FD;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .route-pill-v {
+            font-size: 17px;
+            font-weight: 600;
+            color: #FFFFFF;
+        }
+
+        /* ===========================================
+           SLIDE 2: PRESENT (INSIGHT + FOUNDATION + PROOF)
+           =========================================== */
+        .s2-body {
+            height: 756px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .s2-top-contrast {
+            height: 274px;
+            display: grid;
+            grid-template-columns: 1fr 72px 1.12fr;
+            align-items: stretch;
+        }
+
+        .contrast-card {
+            border-radius: 10px;
+            padding: 22px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .contrast-old {
+            background: #EFEDE6;
+            border: 1px solid var(--rule-line);
+        }
+
+        .contrast-new {
+            background: #FFFFFF;
+            border: 2px solid var(--cobalt);
+            box-shadow: 0 10px 28px rgba(29, 78, 216, 0.08);
+        }
+
+        .vs-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .vs-badge {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            font-family: var(--font-mono);
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .triad-pills {
+            display: flex;
+            gap: 10px;
+            flex-wrap: nowrap;
+        }
+
+        .triad-pill {
+            flex: 1;
+            text-align: center;
+            padding: 10px 10px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .triad-pill.dim {
+            background: #E2DFD5;
+            color: #475569;
+            border: 1px solid #C8C4B8;
+        }
+
+        .triad-pill.lit {
+            background: var(--cobalt-soft);
+            color: var(--cobalt);
+            border: 1px solid var(--cobalt-border);
+        }
+
+        .s2-bottom {
+            height: 458px;
+            display: grid;
+            grid-template-columns: 1124px 620px;
+            gap: 24px;
+            align-items: stretch;
+        }
+
+        .foundation-panel {
+            background: var(--surface-card);
+            border: 1px solid var(--rule-line);
+            border-radius: 10px;
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .foundation-bridge {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 8px 0;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--cobalt);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .foundation-bridge::before,
+        .foundation-bridge::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--rule-line), var(--cobalt-border));
+        }
+
+        .foundation-bridge::after {
+            background: linear-gradient(90deg, var(--cobalt-border), var(--rule-line));
+        }
+
+        .gate-bar {
+            display: grid;
+            grid-template-columns: 1fr 36px 1.2fr 36px 1fr;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .gate-node {
+            border-radius: 8px;
+            padding: 13px 14px;
+            text-align: center;
+        }
+
+        .gate-node.gate {
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            border: 1px solid var(--cobalt);
+        }
+
+        .gate-node.mid {
+            background: var(--cobalt-soft);
+            color: var(--ink-primary);
+            border: 1px solid var(--cobalt-border);
+        }
+
+        .gate-label {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            opacity: 0.85;
+            margin-bottom: 3px;
+        }
+
+        .gate-name {
+            font-family: var(--font-display);
+            font-size: 19px;
+            font-weight: 800;
+        }
+
+        .pillars-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        .pillar-box {
+            background: var(--slide-bg);
+            border: 1px solid var(--rule-line);
+            border-top: 4px solid var(--cobalt);
+            border-radius: 8px;
+            padding: 20px 22px;
+            min-height: 196px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .pillar-box h4 {
+            font-family: var(--font-display);
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 7px;
+            color: var(--ink-primary);
+        }
+
+        .pillar-box p {
+            font-size: 17px;
+            line-height: 1.4;
+            color: var(--ink-secondary);
+        }
+
+        .proof-card {
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            border-radius: 12px;
+            padding: 26px 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .proof-card::after {
+            content: "";
+            position: absolute;
+            right: -60px;
+            top: -60px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .proof-credit {
+            display: inline-block;
+            align-self: flex-start;
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(96, 165, 250, 0.45);
+            color: #93C5FD;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 5px;
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0;
+            border-top: 1px solid rgba(148, 163, 184, 0.24);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+        }
+
+        .kpi-num {
+            font-family: var(--font-mono);
+            font-size: 64px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--emerald-bright);
+        }
+
+        .kpi-sub {
+            font-size: 17px;
+            color: var(--ink-on-dark-muted);
+            margin-top: 6px;
+        }
+
+        .proof-checks {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .proof-checks li {
+            font-size: 19px;
+            color: #E2E8F0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .check-mark {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--emerald-bright);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* ===========================================
+           SLIDE 3: FUTURE (ROADMAP + CONCRETE ASK)
+           =========================================== */
+        .s3-body {
+            height: 756px;
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+        }
+
+        .roadmap-row {
+            height: 392px;
+            display: grid;
+            grid-template-columns: 1fr 44px 1.12fr 44px 1.12fr;
+            align-items: stretch;
+        }
+
+        .phase-card {
+            background: var(--surface-card);
+            border: 1px solid var(--rule-line);
+            border-radius: 10px;
+            padding: 24px 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .phase-card.done {
+            border-top: 6px solid var(--emerald);
+        }
+
+        .phase-card.active-pilot {
+            border: 2px solid var(--cobalt);
+            border-top: 6px solid var(--cobalt);
+            box-shadow: 0 12px 30px rgba(29, 78, 216, 0.10);
+        }
+
+        .phase-card.future-scale {
+            border-top: 6px solid var(--surface-navy);
+            background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+        }
+
+        .chevron-slot {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--cobalt);
+        }
+
+        .phase-outcome {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 7px;
+            font-size: 17px;
+            font-weight: 600;
+            line-height: 1.35;
+        }
+
+        .ask-banner {
+            height: 338px;
+            background: var(--surface-navy);
+            color: #FFFFFF;
+            border-radius: 12px;
+            padding: 26px 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .ask-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .ask-item {
+            background: var(--surface-navy-2);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-top: 4px solid #38BDF8;
+            border-radius: 8px;
+            padding: 20px 22px;
+        }
+
+        .ask-item.highlight {
+            border-top-color: var(--emerald-bright);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .ask-num {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            color: #7DD3FC;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 6px;
+        }
+
+        .ask-item.highlight .ask-num {
+            color: var(--emerald-bright);
+        }
+
+        .ask-title {
+            font-family: var(--font-display);
+            font-size: 23px;
+            font-weight: 800;
+            color: #FFFFFF;
+            margin-bottom: 8px;
+        }
+
+        .ask-desc {
+            font-size: 18px;
+            line-height: 1.4;
+            color: var(--ink-on-dark-muted);
+        }
+
+        /* ===========================================
+           OUTSIDE-STAGE CONTROLS & INLINE EDITING
+           =========================================== */
+        .deck-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            padding: 7px 14px;
+            color: #E2E8F0;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        .ctrl-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #F8FAFC;
+            border-radius: 999px;
+            padding: 4px 11px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.18s ease;
+        }
+
+        .ctrl-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .ctrl-btn:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
+        .ctrl-dots {
+            display: flex;
+            gap: 7px;
+            padding: 0 6px;
+        }
+
+        .ctrl-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.28);
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .ctrl-dot.active {
+            background: #38BDF8;
+            transform: scale(1.25);
+        }
+
+        /* Do NOT use CSS ~ sibling selector for hover show/hide!
+           JS handles the 400ms grace period reliably. */
+        .edit-hotzone {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 84px;
+            height: 84px;
+            z-index: 10000;
+            cursor: pointer;
+        }
+
+        .edit-toggle {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, background 0.2s ease;
+            z-index: 10001;
+            background: rgba(15, 23, 42, 0.92);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .edit-toggle.show,
+        .edit-toggle.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .edit-toggle.active {
+            background: var(--cobalt);
+            border-color: #93C5FD;
+        }
+
+        .edit-banner {
+            position: fixed;
+            top: 16px;
+            left: 148px;
+            z-index: 10001;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.92);
+            color: #E2E8F0;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .edit-banner.visible {
+            display: flex;
+        }
+
+        [contenteditable="true"] {
+            outline: 2px dashed rgba(29, 78, 216, 0.55);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Inline Edit Controls (Hover top-left or press E) -->
+    <div class="edit-hotzone" title="Hover or press E to edit text"></div>
+    <button class="edit-toggle" id="editToggle" type="button">Edit Text (E)</button>
+    <div class="edit-banner" id="editBanner">
+        <span>Edit Mode Active — Click any text to refine · Auto-saved locally</span>
+        <button class="ctrl-btn" id="saveHtmlBtn" type="button">Download HTML</button>
+        <button class="ctrl-btn" id="resetEditBtn" type="button">Reset</button>
+    </div>
+
+    <!-- Fixed 1920x1080 Stage Viewport -->
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- ===================================================
+                 SLIDE 1: PAST — PROBLEMS & OPERATING APPROACH SHIFT
+                 =================================================== -->
+            <section class="slide active visible" data-slide="0" aria-label="Slide 1: Past Problems and Approach">
+                <div class="slide-shell">
+                    <header class="slide-header reveal d1">
+                        <div class="eyebrow-row">
+                            <span class="era-badge"><span class="era-pill">01 / PAST</span> Why Delivery Stalled &amp; How We Changed the Loop</span>
+                            <span class="brief-tag">Executive Brief · 25-Min Sync</span>
+                        </div>
+                        <h1 class="action-title" data-editable>Two Structural Gaps Blocked Delivery &amp; Morale — Until Root-Cause Triage Broke the Loop</h1>
+                    </header>
+
+                    <div class="s1-body">
+                        <!-- Left: Macro & Micro Structural Problems -->
+                        <div class="s1-left">
+                            <article class="card problem-card macro reveal d2">
+                                <div>
+                                    <div class="card-head-row">
+                                        <div>
+                                            <div class="section-kicker" style="color: var(--crimson);">Macro · Cross-Role Collaboration</div>
+                                            <h2 class="card-title" data-editable>Rigid Handoffs Pushed Ambiguity Onto Developers</h2>
+                                        </div>
+                                        <span class="tag-chip tag-crimson" data-editable>Morale Drain</span>
+                                    </div>
+                                    <ul class="bullet-list">
+                                        <li data-editable><strong>No intake diagnosis:</strong> Unclear if a defect is a code bug, mapping gap, or upstream inconsistency.</li>
+                                        <li data-editable><strong>Single-point pressure:</strong> PM/DL push everything to Dev; BA joins late only when pinged; Tester bounces issues back.</li>
+                                        <li data-editable><strong>Role distortion:</strong> Senior devs end up doing BA investigation and cross-team chasing, hurting motivation.</li>
+                                    </ul>
+                                </div>
+                                <div class="role-strip" data-editable>
+                                    <span>BA · DL · PM · Tester</span>
+                                    <span style="margin-left:auto;">──▶ Unclear Ownership ──▶ Dev Absorbs Rework</span>
+                                </div>
+                            </article>
+
+                            <article class="card problem-card micro reveal d3">
+                                <div>
+                                    <div class="card-head-row">
+                                        <div>
+                                            <div class="section-kicker" style="color: var(--amber);">Micro · Intra-Squad Engineering Execution</div>
+                                            <h2 class="card-title" data-editable>Piecemeal Project Relay Left Unfinished Build Debt</h2>
+                                        </div>
+                                        <span class="tag-chip tag-amber" data-editable>Trade: 3-Mo Backlog</span>
+                                    </div>
+                                    <ul class="bullet-list">
+                                        <li data-editable><strong>No handover gate:</strong> Multiple devs edit slices of the same Dataiku project with no objective acceptance check.</li>
+                                        <li data-editable><strong>Compounding tail risk:</strong> Unfinished edges &amp; undocumented configs pile onto the final owner (30+ Trade defects).</li>
+                                    </ul>
+                                </div>
+                                <div class="relay-strip">
+                                    <svg width="460" height="36" viewBox="0 0 460 36" fill="none" aria-hidden="true">
+                                        <rect x="0" y="6" width="84" height="24" rx="4" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+                                        <text x="42" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="#92400E">Dev A</text>
+                                        <path d="M90 18H110" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+                                        <rect x="116" y="6" width="84" height="24" rx="4" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+                                        <text x="158" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="#92400E">Dev B</text>
+                                        <path d="M206 18H226" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+                                        <rect x="232" y="6" width="84" height="24" rx="4" fill="#FFFFFF" stroke="#B45306" stroke-width="1.5"/>
+                                        <text x="274" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="#92400E">Dev C</text>
+                                        <path d="M322 18H342" stroke="#B91C1C" stroke-width="2" stroke-linecap="round"/>
+                                        <rect x="348" y="4" width="110" height="28" rx="4" fill="#B91C1C"/>
+                                        <text x="403" y="22" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="#FFFFFF">30+ Debt</text>
+                                    </svg>
+                                    <span style="font-family:var(--font-mono); font-size:13px; font-weight:700; color:var(--amber);" data-editable>No Exit Check</span>
+                                </div>
+                            </article>
+                        </div>
+
+                        <!-- Right: Our Approach Shift -->
+                        <section class="s1-right reveal d4">
+                            <div>
+                                <div class="section-kicker" style="color: #60A5FA;">Our Operating Shift · How We Broke the Deadlock</div>
+                                <h2 class="card-title" style="color: #FFFFFF; font-size: 28px; margin-bottom: 14px;" data-editable>From Blind Escalation to Transparent Root-Cause Routing</h2>
+                                <div class="old-loop-bar">
+                                    <span>BEFORE: Opaque Defect ──▶ Push Dev</span>
+                                    <span>Result: Blame + Ping-Pong</span>
+                                </div>
+                            </div>
+
+                            <div class="approach-steps">
+                                <div class="step-box">
+                                    <div class="step-num">01</div>
+                                    <div>
+                                        <div class="step-title" data-editable>Trace Upstream to Source First</div>
+                                        <div class="step-desc" data-editable>Use Claude to trace across Dataiku projects from symptom back to the original upstream source before assigning work.</div>
+                                    </div>
+                                </div>
+                                <div class="step-box is-split">
+                                    <div class="step-num">02</div>
+                                    <div>
+                                        <div class="step-title" data-editable>Decompose &amp; Route by True Root Cause</div>
+                                        <div class="step-desc" data-editable>Split complex tickets into atomic, verifiable workstreams with explicit owner &amp; fix rationale.</div>
+                                    </div>
+                                </div>
+                                <div class="step-box is-order">
+                                    <div class="step-num">03</div>
+                                    <div>
+                                        <div class="step-title" data-editable>Orchestrate Parallel Execution &amp; Release</div>
+                                        <div class="step-desc" data-editable>Dispatch slices across engineers and sequence verified changes safely into Dataiku without collisions.</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="routing-outcomes">
+                                <div class="route-pill">
+                                    <div class="route-pill-k">Slice Type A</div>
+                                    <div class="route-pill-v" data-editable>Missed Mapping → Dev</div>
+                                </div>
+                                <div class="route-pill">
+                                    <div class="route-pill-k">Slice Type B</div>
+                                    <div class="route-pill-v" data-editable>Spec Gap → BA</div>
+                                </div>
+                                <div class="route-pill">
+                                    <div class="route-pill-k">Slice Type C</div>
+                                    <div class="route-pill-v" data-editable>Cross-Proj Drift → Owner</div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="slide-footer">
+                        <div class="timeline-crumbs">
+                            <span class="crumb is-current" data-goto="0">01 PAST</span>
+                            <span class="crumb" data-goto="1">02 PRESENT</span>
+                            <span class="crumb" data-goto="2">03 FUTURE</span>
+                        </div>
+                        <span>Slide 1 / 3 · [←/→] Navigate · [E] Edit</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 2: PRESENT — INSIGHT, FOUNDATION & PROOF
+                 =================================================== -->
+            <section class="slide" data-slide="1" aria-label="Slide 2: Present Core Insight and Proof">
+                <div class="slide-shell">
+                    <header class="slide-header reveal d1">
+                        <div class="eyebrow-row">
+                            <span class="era-badge"><span class="era-pill">02 / PRESENT</span> Why It Works Where Raw AI Fails</span>
+                            <span class="brief-tag">Methodology + Portable Foundation</span>
+                        </div>
+                        <h1 class="action-title" data-editable>Change the Tool, Not the People — Codifying Rare Depth Into a Safe Dataiku Foundation</h1>
+                    </header>
+
+                    <div class="s2-body">
+                        <!-- Top: Why Others Fail vs. Our Breakthrough -->
+                        <div class="s2-top-contrast">
+                            <article class="contrast-card contrast-old reveal d2">
+                                <div>
+                                    <div class="section-kicker" style="color: var(--crimson);">Why Generic AI Rollouts Stall ("Change People")</div>
+                                    <h3 class="card-title" style="font-size: 23px; margin-bottom: 10px;" data-editable>Blank AI Prompts Need 3 Rare Hats at Once</h3>
+                                    <p style="font-size: 18px; line-height: 1.42; color: var(--ink-secondary);" data-editable>
+                                        Prior team attempts stalled or gave shallow feedback because non-devs and isolated engineers rarely hold all three disciplines together.
+                                    </p>
+                                </div>
+                                <div class="triad-pills">
+                                    <span class="triad-pill dim">Architecture</span>
+                                    <span class="triad-pill dim">Engineering</span>
+                                    <span class="triad-pill dim">In-Depth Domain</span>
+                                </div>
+                            </article>
+
+                            <div class="vs-divider reveal d2">
+                                <span class="vs-badge">VS</span>
+                            </div>
+
+                            <article class="contrast-card contrast-new reveal d3">
+                                <div>
+                                    <div class="section-kicker" style="color: var(--cobalt);">Our Paradigm ("Change the Tool, Not the People")</div>
+                                    <h3 class="card-title" style="font-size: 24px; margin-bottom: 10px;" data-editable>Solve Hands-On First, Then Encode Depth Into Tooling</h3>
+                                    <p style="font-size: 18px; line-height: 1.42; color: var(--ink-secondary);" data-editable>
+                                        We crack real pipeline bottlenecks hands-on first—then distill lineage rules, team rationale, and safety checks into a portable foundation anyone can inherit.
+                                    </p>
+                                </div>
+                                <div class="triad-pills">
+                                    <span class="triad-pill lit">1. Hands-On Proof</span>
+                                    <span class="triad-pill lit">2. Encode Into Tool + KB</span>
+                                    <span class="triad-pill lit">3. Teams Inherit Depth</span>
+                                </div>
+                            </article>
+                        </div>
+
+                        <!-- Bottom: Closed-Loop Architecture + Live Proof -->
+                        <div class="s2-bottom">
+                            <section class="foundation-panel reveal d4">
+                                <div>
+                                    <div class="section-kicker" style="color: var(--ink-primary);">Closed-Loop Operating System · Two Structural Gates + Portable Foundation</div>
+                                    <div class="gate-bar">
+                                        <div class="gate-node gate">
+                                            <div class="gate-label">Entry Gate</div>
+                                            <div class="gate-name" data-editable>AI Pre-Triage</div>
+                                        </div>
+                                        <svg width="36" height="24" viewBox="0 0 36 24" fill="none"><path d="M4 12H30M23 5L30 12L23 19" stroke="#1D4ED8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        <div class="gate-node mid">
+                                            <div class="gate-label">Clear Ownership</div>
+                                            <div class="gate-name" data-editable>Parallel BA · Dev · Upstream</div>
+                                        </div>
+                                        <svg width="36" height="24" viewBox="0 0 36 24" fill="none"><path d="M4 12H30M23 5L30 12L23 19" stroke="#047857" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        <div class="gate-node gate" style="border-color: var(--emerald-bright);">
+                                            <div class="gate-label">Exit Gate</div>
+                                            <div class="gate-name" data-editable>Build &amp; Handover Check</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="foundation-bridge">Powered By Portable Dataiku Engineering Foundation</div>
+
+                                <div class="pillars-grid">
+                                    <div class="pillar-box">
+                                        <div>
+                                            <h4 data-editable>E2E Traceability</h4>
+                                            <p data-editable>Penetrates multi-project Dataiku flows upstream to root data and recipe logic.</p>
+                                        </div>
+                                        <span class="tag-chip tag-cobalt" style="align-self:flex-start; margin-top:12px;">Replaces manual lookup</span>
+                                    </div>
+                                    <div class="pillar-box">
+                                        <div>
+                                            <h4 data-editable>Codified Context &amp; KB</h4>
+                                            <p data-editable>Captures why SQL/DDL &amp; configs exist—eliminating tribal knowledge lock-in.</p>
+                                        </div>
+                                        <span class="tag-chip tag-cobalt" style="align-self:flex-start; margin-top:12px;">Preserves design rationale</span>
+                                    </div>
+                                    <div class="pillar-box" style="border-top-color: var(--emerald);">
+                                        <div>
+                                            <h4 data-editable>Safety Guardrails</h4>
+                                            <p data-editable>Read-only probes, diff-plan impact preview &amp; human approval prevent production drift.</p>
+                                        </div>
+                                        <span class="tag-chip tag-emerald" style="align-self:flex-start; margin-top:12px;">Objective exit gate</span>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Live Proof Point Card -->
+                            <aside class="proof-card reveal d5">
+                                <span class="proof-credit" data-editable>Inspired by [Sibling Team] · Proven on Trade</span>
+
+                                <div class="kpi-hero">
+                                    <div>
+                                        <div style="font-family:var(--font-mono); font-size:14px; color:#94A3B8; text-transform:uppercase;">3-Mo Backlog</div>
+                                        <div class="kpi-num" style="color:#F8FAFC; font-size:52px;" data-editable>30+</div>
+                                        <div class="kpi-sub">Cross-project defects</div>
+                                    </div>
+                                    <svg width="56" height="36" viewBox="0 0 56 36" fill="none"><path d="M6 18H48M38 8L48 18L38 28" stroke="#10B981" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <div>
+                                        <div style="font-family:var(--font-mono); font-size:14px; color:#6EE7B7; text-transform:uppercase;">Cleared In</div>
+                                        <div class="kpi-num" data-editable>1.5 Wks</div>
+                                        <div class="kpi-sub">Orderly Dataiku release</div>
+                                    </div>
+                                </div>
+
+                                <ul class="proof-checks">
+                                    <li data-editable><span class="check-mark">✓</span> Zero chaotic changes entering Dataiku</li>
+                                    <li data-editable><span class="check-mark">✓</span> Restored role clarity across BA, Dev, PM &amp; Tester</li>
+                                    <li data-editable><span class="check-mark">✓</span> Built portable foundation ready for team reuse</li>
+                                </ul>
+                            </aside>
+                        </div>
+                    </div>
+
+                    <footer class="slide-footer">
+                        <div class="timeline-crumbs">
+                            <span class="crumb" data-goto="0">01 PAST</span>
+                            <span class="crumb is-current" data-goto="1">02 PRESENT</span>
+                            <span class="crumb" data-goto="2">03 FUTURE</span>
+                        </div>
+                        <span>Slide 2 / 3 · [←/→] Navigate · [E] Edit</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- ===================================================
+                 SLIDE 3: FUTURE — ROADMAP & CONCRETE PROPOSAL
+                 =================================================== -->
+            <section class="slide" data-slide="2" aria-label="Slide 3: Future Roadmap and Proposal">
+                <div class="slide-shell">
+                    <header class="slide-header reveal d1">
+                        <div class="eyebrow-row">
+                            <span class="era-badge"><span class="era-pill">03 / FUTURE</span> Progressive Scale &amp; Decision Request</span>
+                            <span class="brief-tag">From Squad Builds to Multi-BU Asset</span>
+                        </div>
+                        <h1 class="action-title" data-editable>Harden on Squad Build Debt to Upskill Engineers, Then Scale as a Multi-BU Capability Asset</h1>
+                    </header>
+
+                    <div class="s3-body">
+                        <!-- Top: 3-Step Scaling Roadmap -->
+                        <div class="roadmap-row">
+                            <article class="phase-card done reveal d2">
+                                <div>
+                                    <div class="card-head-row">
+                                        <div>
+                                            <div class="section-kicker" style="color: var(--emerald);">Phase 1 · Proven Anchor</div>
+                                            <h3 class="card-title" style="font-size: 24px;" data-editable>Trade Pipeline Proof</h3>
+                                        </div>
+                                        <span class="tag-chip tag-emerald">Done</span>
+                                    </div>
+                                    <ul class="bullet-list" style="margin-top: 8px;">
+                                        <li data-editable>Proved upfront AI root-cause triage across linked projects.</li>
+                                        <li data-editable>Cleared 3-month backlog cleanly via parallel orchestration.</li>
+                                    </ul>
+                                </div>
+                                <div class="phase-outcome" style="background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-border);" data-editable>
+                                    Outcome: Model validated under real production pressure
+                                </div>
+                            </article>
+
+                            <div class="chevron-slot reveal d2">
+                                <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 16H24M17 9L24 16L17 23" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </div>
+
+                            <article class="phase-card active-pilot reveal d3">
+                                <div>
+                                    <div class="card-head-row">
+                                        <div>
+                                            <div class="section-kicker" style="color: var(--cobalt);">Phase 2 · Next 30 Days</div>
+                                            <h3 class="card-title" style="font-size: 24px;" data-editable>Squad Build Lab &amp; Upskill</h3>
+                                        </div>
+                                        <span class="tag-chip tag-cobalt">Proposed Pilot</span>
+                                    </div>
+                                    <ul class="bullet-list" style="margin-top: 8px;">
+                                        <li data-editable>Apply this exact path to clean up our squad's <strong>engineering build &amp; handover issues</strong>.</li>
+                                        <li data-editable>Hardens the foundation in real builds while <strong>upskilling squad devs</strong> onto one standard.</li>
+                                    </ul>
+                                </div>
+                                <div class="phase-outcome" style="background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-border);" data-editable>
+                                    Outcome: Eliminates relay debt &amp; builds team-wide AI asset
+                                </div>
+                            </article>
+
+                            <div class="chevron-slot reveal d3">
+                                <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M6 16H24M17 9L24 16L17 23" stroke="#0F172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </div>
+
+                            <article class="phase-card future-scale reveal d4">
+                                <div>
+                                    <div class="card-head-row">
+                                        <div>
+                                            <div class="section-kicker" style="color: var(--ink-primary);">Phase 3 · Quarter+</div>
+                                            <h3 class="card-title" style="font-size: 24px;" data-editable>Multi-BU Inheritance</h3>
+                                        </div>
+                                        <span class="tag-chip" style="background:#E2E8F0; color:#0F172A; border:1px solid #CBD5E1;">Scale-Out</span>
+                                    </div>
+                                    <ul class="bullet-list" style="margin-top: 8px;">
+                                        <li data-editable>Co-evolve shared guardrails with <strong>[Sibling Team]</strong> &amp; adjacent delivery squads.</li>
+                                        <li data-editable>New BUs <strong>inherit the core tool</strong> + plug in light domain context—no 3-hat expert required per team.</li>
+                                    </ul>
+                                </div>
+                                <div class="phase-outcome" style="background: #E2E8F0; color: #0F172A; border: 1px solid #CBD5E1;" data-editable>
+                                    Outcome: Compounding productivity asset across BUs
+                                </div>
+                            </article>
+                        </div>
+
+                        <!-- Bottom: The Ask -->
+                        <section class="ask-banner reveal d5">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div>
+                                    <div class="section-kicker" style="color: #38BDF8; margin-bottom: 4px;">The Ask · Decisions Requested Today</div>
+                                    <h2 style="font-family:var(--font-display); font-size:26px; font-weight:800; color:#FFFFFF;" data-editable>Formalize Ownership of Both Gates &amp; Enable the Transition</h2>
+                                </div>
+                                <span style="font-family:var(--font-mono); font-size:14px; color:#94A3B8;" data-editable>30-Day Review Checkpoint</span>
+                            </div>
+
+                            <div class="ask-grid">
+                                <div class="ask-item">
+                                    <div class="ask-num">Ask 01 · Squad Lab</div>
+                                    <div class="ask-title" data-editable>Approve 30-Day Build Pilot</div>
+                                    <div class="ask-desc" data-editable>Target active squad build &amp; handover issues to lock in our Dataiku acceptance gate and upskill engineers.</div>
+                                </div>
+                                <div class="ask-item">
+                                    <div class="ask-num">Ask 02 · Cross-Role Mandate</div>
+                                    <div class="ask-title" data-editable>Standardize Intake Triage</div>
+                                    <div class="ask-desc" data-editable>Align with PM, DL, BA &amp; Tester to route complex issues through upfront triage before pushing to Dev.</div>
+                                </div>
+                                <div class="ask-item highlight">
+                                    <div class="ask-num">Ask 03 · Role &amp; Capacity</div>
+                                    <div class="ask-title" data-editable>Shift ~40–50% Bandwidth</div>
+                                    <div class="ask-desc" data-editable>Reallocate time from routine ticket coding to lead triage governance, build gates, upskilling &amp; tool evolution.</div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+
+                    <footer class="slide-footer">
+                        <div class="timeline-crumbs">
+                            <span class="crumb" data-goto="0">01 PAST</span>
+                            <span class="crumb" data-goto="1">02 PRESENT</span>
+                            <span class="crumb is-current" data-goto="2">03 FUTURE</span>
+                        </div>
+                        <span>Slide 3 / 3 · [←/→] Navigate · [Ctrl+P] Export PDF</span>
+                    </footer>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- External Viewport Navigation Controls -->
+    <nav class="deck-controls" aria-label="Slide navigation">
+        <button class="ctrl-btn" id="prevBtn" type="button" aria-label="Previous slide">← Prev</button>
+        <div class="ctrl-dots" id="ctrlDots"></div>
+        <span id="slideCounter">1 / 3</span>
+        <button class="ctrl-btn" id="nextBtn" type="button" aria-label="Next slide">Next →</button>
+    </nav>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER (FIXED 16:9 STAGE)
+           =========================================== */
+        class SlidePresentation {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.stage = document.getElementById('deckStage');
+                this.prevBtn = document.getElementById('prevBtn');
+                this.nextBtn = document.getElementById('nextBtn');
+                this.counterEl = document.getElementById('slideCounter');
+                this.dotsWrap = document.getElementById('ctrlDots');
+                this.currentSlide = 0;
+                this.wheelLockUntil = 0;
+                this.touchStartX = null;
+
+                this.buildDots();
+                this.setupStageScale();
+                this.setupNavigation();
+                const params = new URLSearchParams(window.location.search);
+                const hashMatch = window.location.hash.match(/\d+/);
+                const startParam = parseInt(params.get('slide') || (hashMatch ? hashMatch[0] : '1'), 10);
+                const startIdx = Number.isNaN(startParam) ? 0 : Math.max(0, startParam - 1);
+                this.showSlide(startIdx);
+            }
+
+            setupStageScale() {
+                const scale = () => {
+                    const vw = document.documentElement.clientWidth || window.innerWidth;
+                    const vh = document.documentElement.clientHeight || window.innerHeight;
+                    const factor = Math.min(vw / 1920, vh / 1080);
+                    const x = (vw - 1920 * factor) / 2;
+                    const y = (vh - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                };
+                scale();
+                requestAnimationFrame(scale);
+                window.addEventListener('resize', scale);
+                if (typeof ResizeObserver !== 'undefined') {
+                    new ResizeObserver(scale).observe(document.documentElement);
+                }
+            }
+
+            buildDots() {
+                this.dots = this.slides.map((_, idx) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = 'ctrl-dot';
+                    dot.setAttribute('aria-label', `Go to slide ${idx + 1}`);
+                    dot.addEventListener('click', () => this.showSlide(idx));
+                    this.dotsWrap.appendChild(dot);
+                    return dot;
+                });
+            }
+
+            setupNavigation() {
+                this.prevBtn.addEventListener('click', () => this.showSlide(this.currentSlide - 1));
+                this.nextBtn.addEventListener('click', () => this.showSlide(this.currentSlide + 1));
+
+                document.querySelectorAll('.crumb[data-goto]').forEach((el) => {
+                    el.addEventListener('click', () => {
+                        const target = parseInt(el.dataset.goto, 10);
+                        if (!Number.isNaN(target)) this.showSlide(target);
+                    });
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.target && e.target.getAttribute && e.target.getAttribute('contenteditable') === 'true') {
+                        return;
+                    }
+                    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+                        e.preventDefault();
+                        this.showSlide(this.currentSlide + 1);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                        e.preventDefault();
+                        this.showSlide(this.currentSlide - 1);
+                    } else if (e.key === 'Home') {
+                        this.showSlide(0);
+                    } else if (e.key === 'End') {
+                        this.showSlide(this.slides.length - 1);
+                    }
+                });
+
+                window.addEventListener('wheel', (e) => {
+                    const now = Date.now();
+                    if (now < this.wheelLockUntil || Math.abs(e.deltaY) < 28) return;
+                    this.wheelLockUntil = now + 450;
+                    if (e.deltaY > 0) this.showSlide(this.currentSlide + 1);
+                    else this.showSlide(this.currentSlide - 1);
+                }, { passive: true });
+
+                window.addEventListener('touchstart', (e) => {
+                    if (e.touches && e.touches.length === 1) {
+                        this.touchStartX = e.touches[0].clientX;
+                    }
+                }, { passive: true });
+
+                window.addEventListener('touchend', (e) => {
+                    if (this.touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+                    const dx = e.changedTouches[0].clientX - this.touchStartX;
+                    this.touchStartX = null;
+                    if (Math.abs(dx) > 45) {
+                        if (dx < 0) this.showSlide(this.currentSlide + 1);
+                        else this.showSlide(this.currentSlide - 1);
+                    }
+                }, { passive: true });
+            }
+
+            showSlide(index) {
+                this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+                this.slides.forEach((slide, i) => {
+                    const active = i === this.currentSlide;
+                    slide.classList.toggle('active', active);
+                    slide.classList.toggle('visible', active);
+                });
+                this.dots.forEach((dot, i) => dot.classList.toggle('active', i === this.currentSlide));
+                this.counterEl.textContent = `${this.currentSlide + 1} / ${this.slides.length}`;
+                this.prevBtn.disabled = this.currentSlide === 0;
+                this.nextBtn.disabled = this.currentSlide === this.slides.length - 1;
+            }
+        }
+
+        /* ===========================================
+           INLINE EDITOR (HOVER HOTZONE + E KEY + LOCALSTORAGE)
+           =========================================== */
+        class InlineDeckEditor {
+            constructor() {
+                this.storageKey = 'trade-pipeline-exec-pitch-v1';
+                this.isActive = false;
+                this.editables = Array.from(document.querySelectorAll('[data-editable]'));
+                this.originals = this.editables.map((el) => el.innerHTML);
+                this.editToggle = document.getElementById('editToggle');
+                this.editBanner = document.getElementById('editBanner');
+                this.restoreSaved();
+                this.bindEvents();
+            }
+
+            restoreSaved() {
+                try {
+                    const saved = localStorage.getItem(this.storageKey);
+                    if (!saved) return;
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        this.editables.forEach((el, idx) => {
+                            if (typeof parsed[idx] === 'string') el.innerHTML = parsed[idx];
+                        });
+                    }
+                } catch (_) {
+                    // Ignore storage restrictions
+                }
+            }
+
+            saveEdits() {
+                try {
+                    localStorage.setItem(
+                        this.storageKey,
+                        JSON.stringify(this.editables.map((el) => el.innerHTML))
+                    );
+                } catch (_) {
+                    // Ignore storage restrictions
+                }
+            }
+
+            toggleEditMode() {
+                this.isActive = !this.isActive;
+                this.editToggle.classList.toggle('active', this.isActive);
+                this.editToggle.textContent = this.isActive ? 'Done Editing (E)' : 'Edit Text (E)';
+                this.editBanner.classList.toggle('visible', this.isActive);
+                this.editables.forEach((el) => {
+                    el.setAttribute('contenteditable', this.isActive ? 'true' : 'false');
+                });
+                if (!this.isActive) this.saveEdits();
+            }
+
+            bindEvents() {
+                const hotzone = document.querySelector('.edit-hotzone');
+                let hideTimeout = null;
+
+                this.editToggle.addEventListener('click', () => this.toggleEditMode());
+                hotzone.addEventListener('click', () => this.toggleEditMode());
+
+                hotzone.addEventListener('mouseenter', () => {
+                    clearTimeout(hideTimeout);
+                    this.editToggle.classList.add('show');
+                });
+                hotzone.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) this.editToggle.classList.remove('show');
+                    }, 400);
+                });
+                this.editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+                this.editToggle.addEventListener('mouseleave', () => {
+                    hideTimeout = setTimeout(() => {
+                        if (!this.isActive) this.editToggle.classList.remove('show');
+                    }, 400);
+                });
+
+                this.editables.forEach((el) => {
+                    el.addEventListener('input', () => this.saveEdits());
+                });
+
+                document.getElementById('resetEditBtn').addEventListener('click', () => {
+                    this.editables.forEach((el, idx) => {
+                        el.innerHTML = this.originals[idx];
+                    });
+                    localStorage.removeItem(this.storageKey);
+                });
+
+                const downloadSelf = () => {
+                    if (this.isActive) this.toggleEditMode();
+                    const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
+                        type: 'text/html;charset=utf-8',
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'ai-triage-executive-pitch.html';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                };
+
+                document.getElementById('saveHtmlBtn').addEventListener('click', downloadSelf);
+
+                document.addEventListener('keydown', (e) => {
+                    if ((e.key === 'e' || e.key === 'E') && !(e.target && e.target.getAttribute && e.target.getAttribute('contenteditable') === 'true')) {
+                        this.toggleEditMode();
+                    }
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                        e.preventDefault();
+                        downloadSelf();
+                    }
+                });
+            }
+        }
+
+        new SlidePresentation();
+        const editor = new InlineDeckEditor();
+    </script>
+</body>
+</html>
